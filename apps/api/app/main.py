@@ -17,6 +17,10 @@ logger = logging.getLogger("prospectos.api")
 
 
 def create_app() -> FastAPI:
+    problems = settings.validate_runtime_secrets()
+    if problems:
+        raise RuntimeError("Unsafe production configuration: " + "; ".join(problems))
+
     app = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
@@ -101,7 +105,22 @@ def create_app() -> FastAPI:
         return {"status": "healthy", "service": settings.app_name, "version": settings.app_version}
 
     from app.api.v1.auth import router as auth_router
+    from app.api.v1.analytics import router as analytics_router
+    from app.api.v1.business import router as business_router
+    from app.api.v1.icps import router as icps_router
+    from app.api.v1.market import router as market_router
+    from app.api.v1.members import router as members_router
+    from app.api.v1.prospecting import router as prospecting_router
+    from app.api.v1.workspaces import router as workspaces_router
+
     app.include_router(auth_router, prefix=settings.api_v1_prefix)
+    app.include_router(workspaces_router, prefix=settings.api_v1_prefix)
+    app.include_router(business_router, prefix=settings.api_v1_prefix)
+    app.include_router(analytics_router, prefix=settings.api_v1_prefix)
+    app.include_router(market_router, prefix=settings.api_v1_prefix)
+    app.include_router(members_router, prefix=settings.api_v1_prefix)
+    app.include_router(icps_router, prefix=settings.api_v1_prefix)
+    app.include_router(prospecting_router, prefix=settings.api_v1_prefix)
 
     return app
 

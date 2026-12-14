@@ -116,6 +116,7 @@ class Settings(BaseSettings):
     outreach_webhook_secret: str = ""
     inbound_email_webhook_secret: str = ""
     resend_api_key: str = ""
+    mail_from: str = ""
 
     # Rate limiting
     rate_limit_enabled: bool = True

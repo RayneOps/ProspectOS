@@ -277,3 +277,62 @@ Health responses expose no secrets and no internal stack traces.
 Any endpoint, field, or enum change updates: the FastAPI schema, this document,
 `packages/shared-contracts`, and the web API types. Breaking changes require a new
 API version; V1 is additive-only after phase 3 freeze except for remediation.
+
+## Implemented 2026-12-04 (implemented, not verified)
+
+Base path `/api/v1`. Errors use `{ "error": { "code", "message", "details", "request_id" } }`. Send
+`Authorization: Bearer <access token>` and, optionally, `X-Workspace-ID`.
+
+| Method and path | Permission | Notes |
+|---|---|---|
+| POST `/auth/register` | none | 201. Sets the refresh cookie. Rate limited per IP |
+| POST `/auth/login` | none | Rate limited per IP |
+| POST `/auth/refresh` | refresh cookie | Rotates the cookie. Reuse of an old token revokes all sessions |
+| POST `/auth/logout` | none | 204. Revokes the session and clears the cookie |
+| GET `/auth/me` | signed in | User, account, workspace, role, permissions |
+| GET `/workspaces` | signed in | Workspaces of the caller's account |
+| POST `/workspaces` | `manage_settings` | 201 |
+| GET `/business/profile` | signed in | `{ profile, latest_run }`; both may be null |
+| POST `/business/analyze` | `manage_intelligence` | 202. Creates or updates the primary profile and queues a website run |
+| PATCH `/business/profile/{id}` | `manage_intelligence` | Edit fields |
+| POST `/business/profile/{id}/confirm` | `manage_intelligence` | Marks the profile confirmed; later analysis will not overwrite it |
+| GET `/research/runs` | signed in | Latest 50 for the workspace |
+| GET `/research/runs/{id}` | signed in | Run with its sources and findings |
+
+Rows from another account or workspace return 404.
+
+### Market and ICP (2026-12-04, implemented, not verified)
+
+| Method and path | Permission | Notes |
+|---|---|---|
+| GET/POST `/market/competitors` | read / `manage_intelligence` | POST is 202 and queues a research run for that competitor URL |
+| DELETE `/market/competitors/{id}` | `manage_intelligence` | 204 |
+| GET `/market/segments` | signed in | |
+| POST `/market/segments/generate` | `manage_intelligence` | 202. Needs a business profile and an AI key |
+| PATCH `/market/segments/{id}` | `manage_intelligence` | name, description, priority, status (draft, accepted, rejected) |
+| GET/POST `/icps` | read / `manage_intelligence` | |
+| POST `/icps/generate` | `manage_intelligence` | 201. 409 `provider_not_configured` without an AI key |
+| GET `/icps/{id}` | signed in | Includes all versions |
+| POST `/icps/{id}/versions` | `manage_intelligence` | New immutable version |
+| POST `/icps/{id}/status` | `manage_intelligence` | draft, active, archived |
+
+### Prospecting, analytics, account management (2026-12-05, implemented, not verified)
+
+| Method and path | Permission | Notes |
+|---|---|---|
+| GET `/prospecting/providers` | signed in | Which sources are ready and why not |
+| GET/POST `/prospecting/companies` | read / `manage_prospecting` | Duplicate domain returns 409 |
+| POST `/prospecting/companies/search` | `manage_prospecting` | Companies House candidates; nothing saved. 409 `provider_not_configured` without a key |
+| POST `/prospecting/companies/{id}/discover` | `manage_prospecting` | `website_public` or `hunter`; dedups contacts by email |
+| GET/POST `/prospecting/contacts` | read / `manage_prospecting` | |
+| GET/POST `/prospecting/leads` | read / `manage_prospecting` | One lead per contact |
+| GET/POST `/prospecting/lists`, POST `/prospecting/lists/{id}/members` | read / `manage_prospecting` | |
+| GET `/analytics/overview` | `view_analytics` | |
+| POST `/auth/forgot-password` | none | Always 202; same message whether or not the email exists |
+| POST `/auth/reset-password` | token | 204. Signs out every session |
+| POST `/auth/verify-email`, `/auth/resend-verification` | token / signed in | |
+| POST `/auth/accept-invite` | token | New users give a name and password; existing users give their password |
+| GET `/members`, PATCH/DELETE `/members/{id}` | `manage_members` | The owner cannot be changed or removed |
+| GET/POST `/members/invites`, DELETE `/members/invites/{id}` | `manage_members` | POST returns the link to the inviter |
+
+Optional request header `X-Account-ID` selects one of the caller's accounts; without it the oldest membership is used.

@@ -29,3 +29,19 @@ documented remaining limitation. Do not delete an item without recording why.
   performed, not silently removed.
 - A limitation caused by missing external credentials is stated explicitly; it is
   not described as a product defect or as working functionality.
+
+## 2026-12-04
+
+- Nothing in the API or web app has been run, linted, type-checked or tested. Expect first-run errors.
+- Email (reset, verification, invites) is sent through Resend only when `RESEND_API_KEY` and `MAIL_FROM` are set. Otherwise nothing is sent; in development `AUTH_DEBUG_RETURN_RESET_TOKEN=true` logs the link. Invite links are always shown to the inviting admin.
+- Email verification is requested but not enforced: unverified users can still use the app.
+- Prospect discovery (website read, Hunter, Companies House) runs inside the request, not as a Celery job, and has no per-day limit yet.
+- No lead scoring, enrichment or verification exists yet (workstream G), so leads show "not scored".
+- Analytics rates need 20 or more records before they are shown. The threshold is a constant in `api/v1/analytics.py`.
+- The reset-password page redirects to `/login?reset=1`, but the login page does not yet show a confirmation message.
+- Session list and revoke endpoints from `SECURITY.md` are not built. Audit-log rows are not written yet.
+- The AI provider adapter supports chat and embeddings only. Streaming, tool calling and reranking are not implemented.
+- Website analysis needs `NVIDIA_API_KEY`; without it only the page title and description are captured.
+- SSRF protection connects to the checked IP and sets SNI. This relies on the installed httpx/httpcore honouring the
+  `sni_hostname` extension; confirm with a real HTTPS site before relying on it.
+- `HANDOVER.md` still carries the earlier, inaccurate completion claims. `PROJECT_STATUS.md` is the current record.
