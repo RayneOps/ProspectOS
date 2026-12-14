@@ -7,8 +7,17 @@ from .prospecting import *
 from .outreach import *
 from .pipeline import *
 from .ops import *
+from .agents import *
 
 __all__ = [
+    "Invitation",
+    "AgentRun",
+    "AgentStep",
+    "Approval",
+    "UsageEvent",
+    "AuditLog",
+    "WorkspaceSetting",
+    "Notification",
     "User",
     "Account",
     "Workspace",

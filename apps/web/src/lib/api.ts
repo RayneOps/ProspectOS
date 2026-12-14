@@ -1,0 +1,174 @@
+// All calls go to the ProspectOS API. The access token lives only in memory; the refresh token is an
+// httpOnly cookie the browser sends to /auth/* on its own. Nothing secret is written to storage.
+
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1").replace(/\/$/, "");
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public code: string,
+    public details?: unknown,
+  ) {
+    super(message);
+  }
+}
+
+type Session = { accessToken: string | null; workspaceId: string | null; accountId: string | null };
+const session: Session = { accessToken: null, workspaceId: null, accountId: null };
+let refreshing: Promise<boolean> | null = null;
+
+export function setAccessToken(token: string | null) {
+  session.accessToken = token;
+}
+export function setWorkspaceId(id: string | null) {
+  session.workspaceId = id;
+}
+export function setAccountId(id: string | null) {
+  session.accountId = id;
+}
+
+async function parseError(res: Response): Promise<ApiError> {
+  try {
+    const body = await res.json();
+    const err = body?.error;
+    return new ApiError(err?.message ?? "Something went wrong", res.status, err?.code ?? "error", err?.details);
+  } catch {
+    return new ApiError("Something went wrong", res.status, "error");
+  }
+}
+
+export async function refreshAccessToken(): Promise<boolean> {
+  refreshing ??= (async () => {
+    try {
+      const res = await fetch(`${API_URL}/auth/refresh`, { method: "POST", credentials: "include" });
+      if (!res.ok) return false;
+      const data = await res.json();
+      session.accessToken = data.access_token;
+      return true;
+    } catch {
+      return false;
+    } finally {
+      refreshing = null;
+    }
+  })();
+  return refreshing;
+}
+
+export async function api<T>(path: string, init: RequestInit & { json?: unknown; auth?: boolean } = {}): Promise<T> {
+  const { json, auth = true, headers, ...rest } = init;
+  const build = (): RequestInit => ({
+    ...rest,
+    credentials: "include",
+    headers: {
+      ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(auth && session.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {}),
+      ...(auth && session.accountId ? { "X-Account-ID": session.accountId } : {}),
+      ...(auth && session.workspaceId ? { "X-Workspace-ID": session.workspaceId } : {}),
+      ...headers,
+    },
+    body: json !== undefined ? JSON.stringify(json) : rest.body,
+  });
+
+  let res = await fetch(`${API_URL}${path}`, build());
+  if (res.status === 401 && auth && (await refreshAccessToken())) {
+    res = await fetch(`${API_URL}${path}`, build());
+  }
+  if (!res.ok) throw await parseError(res);
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+// ---- Types mirroring the API schemas -------------------------------------------------------------
+
+export type User = { id: string; email: string; full_name: string; timezone: string };
+export type Account = { id: string; name: string; slug: string; plan: string };
+export type Workspace = { id: string; name: string; slug: string; is_default: boolean; timezone: string };
+export type Me = {
+  user: User; account: Account; workspace: Workspace; role: string; permissions: string[];
+  email_verified: boolean; accounts: { id: string; name: string; role: string }[];
+};
+
+export type BusinessProfile = {
+  id: string;
+  company_name: string;
+  website_url: string | null;
+  description: string | null;
+  industry: string | null;
+  products: string[];
+  services: string[];
+  target_markets: string[];
+  value_proposition: string | null;
+  differentiators: string[];
+  employee_range: string | null;
+  country: string | null;
+  confidence: number;
+  status: "draft" | "extracted" | "confirmed";
+  is_primary: boolean;
+  analysis_mode: "ai" | "metadata_only" | null;
+  updated_at: string;
+};
+export type ResearchRun = {
+  id: string;
+  research_type: string;
+  status: "queued" | "running" | "waiting_approval" | "succeeded" | "failed" | "cancelled";
+  summary: string | null;
+  error: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+};
+export type ResearchSource = { id: string; url: string; title: string | null; publisher: string | null; excerpt: string | null; confidence: number };
+export type ResearchFinding = {
+  id: string;
+  category: string;
+  statement: string;
+  evidence: string | null;
+  source_id: string | null;
+  confidence: number;
+  is_inference: boolean;
+};
+export type ResearchRunDetail = ResearchRun & { sources: ResearchSource[]; findings: ResearchFinding[] };
+
+export type Competitor = {
+  id: string; name: string; website_url: string | null; description: string | null; positioning: string | null;
+  strengths: string[]; weaknesses: string[]; research_run_id: string | null; created_at: string;
+};
+export type Segment = {
+  id: string; name: string; description: string | null; priority: number; status: "draft" | "accepted" | "rejected";
+  criteria: { industries?: string[]; company_sizes?: string[]; regions?: string[]; basis?: string; rationale?: string };
+};
+export type IcpContent = {
+  summary: string; industries: string[]; company_sizes: string[]; regions: string[];
+  buyer_roles: string[]; pain_points: string[]; buying_triggers: string[]; exclusions: string[];
+};
+export type IcpVersion = { version_number: number; content: IcpContent; rationale: string | null; evidence_finding_ids: string[]; created_at: string };
+export type Icp = {
+  id: string; name: string; description: string | null; status: "draft" | "active" | "archived";
+  current_version_number: number; current: IcpVersion | null; updated_at: string;
+};
+export type IcpDetail = Icp & { versions: IcpVersion[] };
+
+export type Member = { membership_id: string; user_id: string; email: string; full_name: string; role: string; status: string };
+export type Invite = { id: string; email: string; role: string; expires_at: string; invite_url: string | null; email_sent: boolean };
+export type ProviderInfo = { key: string; label: string; configured: boolean; reason: string | null; provides: string[]; limitation?: string };
+export type Company = {
+  id: string; name: string; domain_normalized: string | null; website_url: string | null; description: string | null;
+  country: string | null; linkedin_url: string | null; source_provider: string; source_url: string | null; data_freshness_at: string | null;
+};
+export type Contact = {
+  id: string; company_id: string; full_name: string; title: string | null; email: string | null; linkedin_url: string | null;
+  source_provider: string; source_url: string | null; raw_data: { generic?: boolean; confidence?: number };
+};
+export type Lead = { id: string; status: string; score: number | null; icp_id: string | null; contact: Contact; company: Company; created_at: string };
+export type LeadList = { id: string; name: string; description: string | null; member_count: number };
+export type Candidate = { name: string; country: string | null; description: string | null; source_provider: string; source_ref: string | null; source_url: string | null };
+export type Overview = {
+  funnel: { companies: number; contacts: number; leads: number; leads_by_status: Record<string, number>; messages_sent: number; replies: number; meetings: number };
+  rates: { label: string; value: number | null; numerator: number; denominator: number; reason: string | null }[];
+  research: { runs_by_status: Record<string, number>; competitors: number };
+  agents: { runs_by_status: Record<string, number> };
+  usage: { window_days: number; by_model: { model: string | null; tokens: number; requests: number }[]; cost: null; cost_note: string };
+  recommendations: { id: string; title: string; detail: string; evidence: string; link: string }[];
+  notes: string[];
+};
