@@ -140,7 +140,7 @@ export default function IcpPage() {
                     <h3 className="text-sm font-semibold">Version history</h3>
                     <ul className="mt-2 space-y-1 text-sm text-fg-muted">
                       {open.versions.map((v) => (
-                        <li key={v.version_number}>v{v.version_number} · {new Date(v.created_at).toLocaleString()}{v.rationale ? ` · ${v.rationale}` : ""}{v.evidence_finding_ids.length ? ` · based on ${v.evidence_finding_ids.length} sourced finding(s)` : ""}</li>
+                        <li key={v.version_number}>v{v.version_number} · {new Date(v.created_at).toLocaleString()}{v.rationale ? ` · ${v.rationale}` : ""}{v.evidence_finding_ids.length ? ` · cites ${v.evidence_finding_ids.length} website finding(s)` : ""}</li>
                       ))}
                     </ul>
                   </div>

@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The container image runs the self-contained server this produces.
+  output: "standalone",
   async headers() {
     return [
       {

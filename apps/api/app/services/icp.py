@@ -4,10 +4,10 @@ import uuid
 
 from sqlalchemy.orm import Session
 
-from app.ai.structured import ai_configured, record_ai_usage, structured_completion
+from app.ai.structured import UNTRUSTED_RULE, ai_configured, record_ai_usage, structured_completion, untrusted
 from app.core.deps import AuthContext
 from app.core.errors import AppError, NotFoundError, ProviderNotConfiguredError
-from app.models.enums import IcpStatus, ResearchType
+from app.models.enums import IcpStatus, ResearchType, RunStatus
 from app.models.intelligence import (
     BusinessProfile, Competitor, IcpDefinition, IcpVersion, MarketSegment, ResearchFinding, ResearchRun,
 )
@@ -18,9 +18,11 @@ _SYSTEM = (
     "You draft an Ideal Customer Profile (ICP) for a business from the information provided only. It is a "
     "hypothesis for a human to review. Do not state statistics or market sizes. Reply with one JSON object: "
     '{"name": str, "summary": str, "industries": [str], "company_sizes": [str], "regions": [str], '
-    '"buyer_roles": [str], "pain_points": [str], "buying_triggers": [str], "exclusions": [str], "rationale": str}. '
-    "The rationale must say which provided facts the choices rest on."
-)
+    '"buyer_roles": [str], "pain_points": [str], "buying_triggers": [str], "exclusions": [str], "rationale": str, '
+    '"evidence_used": [str]}. '
+    "The rationale must say which provided facts the choices rest on. evidence_used lists the labels (for example F2) "
+    "of only those website findings you actually relied on; use an empty list if none."
+) + UNTRUSTED_RULE
 
 
 def get_icp(db: Session, ctx: AuthContext, icp_id: uuid.UUID) -> IcpDefinition:
@@ -79,6 +81,26 @@ def _clean(value: object, limit: int = 12) -> list[str]:
     return [str(v).strip()[:300] for v in value if isinstance(v, (str, int, float)) and str(v).strip()][:limit]
 
 
+def _website_findings(db: Session, ctx: AuthContext) -> list[ResearchFinding]:
+    """Quote-backed findings from the latest successful website analysis of this workspace."""
+    run = (
+        db.query(ResearchRun)
+        .filter(ResearchRun.account_id == ctx.account.id, ResearchRun.workspace_id == ctx.workspace.id,
+                ResearchRun.research_type == ResearchType.WEBSITE, ResearchRun.status == RunStatus.SUCCEEDED)
+        .order_by(ResearchRun.created_at.desc())
+        .first()
+    )
+    if run is None:
+        return []
+    return (
+        db.query(ResearchFinding)
+        .filter(ResearchFinding.research_run_id == run.id, ResearchFinding.is_inference.is_(False))
+        .order_by(ResearchFinding.created_at)
+        .limit(12)
+        .all()
+    )
+
+
 def generate_icp(db: Session, ctx: AuthContext, name: str | None) -> IcpDefinition:
     if not ai_configured():
         raise ProviderNotConfiguredError("AI is not configured, so an ICP cannot be generated. You can write one by hand.",
@@ -96,7 +118,13 @@ def generate_icp(db: Session, ctx: AuthContext, name: str | None) -> IcpDefiniti
                                               MarketSegment.status != "rejected").limit(8).all()
     context = business_context(profile)
     if competitors:
-        context += "\n\nCompetitors:\n" + "\n".join(f"- {c.name}: {c.positioning or c.description or ''}" for c in competitors)
+        context += "\n\nCompetitors:\n" + untrusted(
+            "\n".join(f"- {c.name}: {c.positioning or c.description or ''}" for c in competitors))
+    findings = _website_findings(db, ctx)
+    labelled = {f"F{number}": finding for number, finding in enumerate(findings, start=1)}
+    if labelled:
+        context += "\n\nSourced findings from the business's website:\n" + untrusted(
+            "\n".join(f'[{label}] {f.statement} (quote: "{f.evidence}")' for label, f in labelled.items()))
     if segments:
         context += "\n\nSegment hypotheses:\n" + "\n".join(f"- {s.name}: {s.description or ''}" for s in segments)
 
@@ -109,11 +137,10 @@ def generate_icp(db: Session, ctx: AuthContext, name: str | None) -> IcpDefiniti
         buyer_roles=_clean(d.get("buyer_roles")), pain_points=_clean(d.get("pain_points")),
         buying_triggers=_clean(d.get("buying_triggers")), exclusions=_clean(d.get("exclusions")),
     )
-    run_ids = [r.id for r in db.query(ResearchRun).filter(
-        ResearchRun.workspace_id == ctx.workspace.id, ResearchRun.research_type == ResearchType.WEBSITE
-    ).order_by(ResearchRun.created_at.desc()).limit(1)]
-    evidence = [str(f.id) for f in db.query(ResearchFinding).filter(
-        ResearchFinding.research_run_id.in_(run_ids), ResearchFinding.is_inference.is_(False)).limit(10)] if run_ids else []
+    # Only findings the model was given and says it used are attached to the ICP.
+    cited = d.get("evidence_used") if isinstance(d.get("evidence_used"), list) else []
+    evidence = [str(labelled[label].id) for label in dict.fromkeys(str(c).strip("[] ") for c in cited)
+                if label in labelled]
     title = (name or str(d.get("name") or "").strip() or "Generated ICP")[:200]
     return create_icp(db, ctx, name=title, description="Generated draft. Review before relying on it.",
                       content=content, rationale=str(d.get("rationale") or "").strip()[:2000] or None, evidence=evidence)

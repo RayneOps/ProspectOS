@@ -14,9 +14,9 @@ RUN apt-get update \
 
 RUN pip install --no-cache-dir "uv==0.13.6"
 
-COPY apps/api/pyproject.toml ./
-COPY apps/api/uv.lock* ./
-RUN uv sync --no-dev || uv sync --no-dev
+# Dependencies only: the application is imported from /app via PYTHONPATH, so it is not installed.
+COPY apps/api/pyproject.toml apps/api/uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
 
 COPY apps/api/ ./
 COPY workers/ /app/workers/

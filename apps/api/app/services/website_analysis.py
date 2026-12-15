@@ -10,7 +10,7 @@ from urllib.parse import urljoin, urlsplit
 from bs4 import BeautifulSoup
 from sqlalchemy.orm import Session
 
-from app.ai.structured import ai_configured, record_ai_usage, structured_completion
+from app.ai.structured import UNTRUSTED_RULE, ai_configured, record_ai_usage, structured_completion, untrusted
 from app.core.errors import AppError
 from app.models.enums import BusinessProfileStatus, RunStatus
 from app.models.intelligence import BusinessProfile, ResearchFinding, ResearchRun, ResearchSource
@@ -20,6 +20,8 @@ _PAGE_HINTS = ("about", "product", "solution", "service", "pricing", "customer",
 _MAX_EXTRA_PAGES = 3
 _MAX_TEXT_PER_PAGE = 6000
 _FINDING_CATEGORIES = {"offering", "audience", "value_proposition", "differentiator", "market", "other"}
+_SCALAR_FIELDS = {"description": 4000, "industry": 160, "value_proposition": 4000, "country": 120}
+_LIST_FIELDS = ("products", "services", "target_markets", "differentiators")
 
 
 @dataclass
@@ -84,10 +86,12 @@ _SYSTEM = (
     "If something is not stated, use null or an empty list; never guess. Reply with one JSON object: "
     '{"company_name": str|null, "description": str|null, "industry": str|null, "products": [str], '
     '"services": [str], "target_markets": [str], "value_proposition": str|null, "differentiators": [str], '
-    '"country": str|null, "findings": [{"category": "offering|audience|value_proposition|differentiator|market|other", '
+    '"country": str|null, "field_evidence": {"industry": str|null, "value_proposition": str|null, "country": str|null}, '
+    '"findings": [{"category": "offering|audience|value_proposition|differentiator|market|other", '
     '"statement": str, "evidence": "an exact short quote copied from the text", "source_url": str}]}. '
-    "Every finding needs an exact quote as evidence."
-)
+    "Every finding needs an exact quote as evidence. field_evidence holds an exact short quote supporting that field, "
+    "or null. Use the site's own wording for products, services, markets and differentiators."
+) + UNTRUSTED_RULE
 
 
 def _evidence_supported(evidence: str | None, corpus: str) -> bool:
@@ -95,6 +99,16 @@ def _evidence_supported(evidence: str | None, corpus: str) -> bool:
         return False
     needle = re.sub(r"\s+", " ", evidence).strip().lower()
     return len(needle) >= 12 and needle in corpus
+
+
+def _squash(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def _appears(value: str, corpus: str) -> bool:
+    """Whether the value occurs in the page text as whole words."""
+    needle = _squash(value)
+    return bool(needle) and re.search(rf"(?<!\w){re.escape(needle)}(?!\w)", corpus) is not None
 
 
 def run_website_research(db: Session, run_id: uuid.UUID) -> None:
@@ -138,8 +152,13 @@ def _execute(db: Session, run: ResearchRun, profile: BusinessProfile) -> None:
             continue  # a secondary page failing must not fail the whole analysis
 
     sources: dict[str, ResearchSource] = {}
+    by_digest: dict[str, ResearchSource] = {}
+    unique_pages: list[ParsedPage] = []
     for page in pages:
         digest = hashlib.sha256(page.text.encode("utf-8")).hexdigest()
+        # Single-page apps and redirects often serve identical text at several addresses: keep one copy.
+        if digest in by_digest:
+            continue
         source = ResearchSource(
             account_id=run.account_id,
             workspace_id=run.workspace_id,
@@ -154,18 +173,23 @@ def _execute(db: Session, run: ResearchRun, profile: BusinessProfile) -> None:
             confidence=0.9,
         )
         db.add(source)
-        sources[page.url] = source
+        sources[page.url] = by_digest[digest] = source
+        unique_pages.append(page)
     db.flush()
+    pages = unique_pages
 
-    corpus = " ".join(f"{p.title or ''} {p.description or ''} {' '.join(p.headings)} {p.text}" for p in pages)
-    corpus_lower = re.sub(r"\s+", " ", corpus).lower()
+    page_text = {
+        p.url: _squash(f"{p.title or ''} {p.description or ''} {' '.join(p.headings)} {p.text}") for p in pages
+    }
     home = pages[0]
 
     extracted: dict | None = None
     summary: str
     if ai_configured():
         prompt = "\n\n".join(
-            f"URL: {p.url}\nTitle: {p.title}\nDescription: {p.description}\nHeadings: {' | '.join(p.headings[:15])}\nText: {p.text}"
+            f"URL: {p.url}\n" + untrusted(
+                f"Title: {p.title}\nDescription: {p.description}\nHeadings: {' | '.join(p.headings[:15])}\nText: {p.text}"
+            )
             for p in pages
         )
         result = structured_completion(_SYSTEM, prompt, profile="research", max_tokens=2500)
@@ -179,7 +203,9 @@ def _execute(db: Session, run: ResearchRun, profile: BusinessProfile) -> None:
             "so only the page title and description were captured. Nothing has been inferred."
         )
 
-    _apply_profile(db, run, profile, home, extracted, sources, corpus_lower)
+    # The user may have edited the profile while the pages and the model were being read.
+    db.refresh(profile, with_for_update=True)
+    _apply_profile(db, run, profile, home, extracted, sources, page_text)
     run.status, run.summary, run.completed_at = RunStatus.SUCCEEDED, summary, _now()
     db.commit()
 
@@ -197,57 +223,111 @@ def _apply_profile(
     home: ParsedPage,
     extracted: dict | None,
     sources: dict[str, ResearchSource],
-    corpus_lower: str,
+    page_text: dict[str, str],
 ) -> None:
+    """Record findings and fill the profile.
+
+    A value goes into the profile only if the pages support it. Anything else, and any change to a field the
+    user edited or to a confirmed profile, is kept as a suggestion for the user to accept or dismiss.
+    """
     home_source = sources[home.url]
-    # Never overwrite something the user already confirmed or typed in.
-    user_owned = profile.status == BusinessProfileStatus.CONFIRMED
+    previous = profile.extracted_data or {}
+    confirmed = profile.status == BusinessProfileStatus.CONFIRMED
+    user_fields = set(previous.get("user_fields") or [])
+    field_status: dict[str, str] = dict(previous.get("field_status") or {})
+    field_quotes: dict[str, str] = dict(previous.get("field_quotes") or {})
+    suggestions: dict[str, dict] = {}
+    host = (urlsplit(home.url).hostname or "").removeprefix("www.")
+
+    # A different website: values read from the old one no longer apply.
+    if not confirmed and previous.get("host") and previous["host"] != host:
+        for field in (*_SCALAR_FIELDS, *_LIST_FIELDS):
+            if field not in user_fields:
+                setattr(profile, field, [] if field in _LIST_FIELDS else None)
+                field_status.pop(field, None)
+                field_quotes.pop(field, None)
+
+    def place(field: str, value: object, supported: bool, status: str, quote: str | None = None) -> None:
+        current = getattr(profile, field)
+        if value == current:
+            return
+        if confirmed or field in user_fields or not supported:
+            suggestions[field] = {"value": value, "found_on_site": supported, "quote": quote}
+            return
+        setattr(profile, field, value)
+        field_status[field] = status
+        if quote:
+            field_quotes[field] = quote
+        else:
+            field_quotes.pop(field, None)
+
+    keep = {"host": host, "user_fields": sorted(user_fields), "field_status": field_status,
+            "field_quotes": field_quotes, "suggestions": suggestions}
 
     if extracted is None:
-        if not user_owned:
-            profile.description = profile.description or home.description
-            profile.confidence = 0.2
-            profile.status = BusinessProfileStatus.EXTRACTED
         if home.description:
+            if not profile.description:
+                place("description", home.description[:4000], True, "found_on_site", home.description[:1000])
             db.add(ResearchFinding(account_id=run.account_id, workspace_id=run.workspace_id, research_run_id=run.id,
                                    category="other", statement=home.description, evidence=home.description,
                                    source_id=home_source.id, confidence=0.6, is_inference=False))
-        profile.extracted_data = {"mode": "metadata_only", "title": home.title, "site_name": home.site_name}
+        if not confirmed:
+            profile.confidence = 0.2
+            profile.status = BusinessProfileStatus.EXTRACTED
+        profile.extracted_data = {**keep, "mode": "metadata_only", "title": home.title, "site_name": home.site_name}
         return
 
-    supported = 0
+    supported_count = 0
     total = 0
-    for item in extracted.get("findings", [])[:25] if isinstance(extracted.get("findings"), list) else []:
+    raw_findings = extracted.get("findings")
+    for item in raw_findings[:25] if isinstance(raw_findings, list) else []:
         if not isinstance(item, dict) or not str(item.get("statement") or "").strip():
             continue
         total += 1
         evidence = str(item.get("evidence") or "").strip()
-        ok = _evidence_supported(evidence, corpus_lower)
-        supported += ok
+        # Attribute the quote to the page that actually contains it, not the page the model named.
+        named = str(item.get("source_url") or "")
+        candidates = [named, *page_text] if named in page_text else list(page_text)
+        found_on = next((url for url in candidates if _evidence_supported(evidence, page_text[url])), None)
+        supported_count += found_on is not None
         category = item.get("category") if item.get("category") in _FINDING_CATEGORIES else "other"
-        source = sources.get(str(item.get("source_url") or "")) or home_source
         db.add(ResearchFinding(
             account_id=run.account_id, workspace_id=run.workspace_id, research_run_id=run.id,
             category=category, statement=str(item["statement"]).strip()[:1000],
-            evidence=evidence[:1000] if ok else None,
-            source_id=source.id if ok else None,
-            confidence=0.85 if ok else 0.3,
-            is_inference=not ok,  # a statement without a verifiable quote is shown as an inference
+            evidence=evidence[:1000] if found_on else None,
+            source_id=sources[found_on].id if found_on else None,
+            confidence=0.85 if found_on else 0.3,
+            is_inference=found_on is None,  # a statement without a verifiable quote is shown as an inference
         ))
 
-    if not user_owned:
-        def pick(key: str, limit: int = 4000) -> str | None:
-            value = extracted.get(key)
-            return str(value).strip()[:limit] if isinstance(value, str) and value.strip() else None
+    corpus = " ".join(page_text.values())
+    quotes = extracted.get("field_evidence") if isinstance(extracted.get("field_evidence"), dict) else {}
+    for field, limit in _SCALAR_FIELDS.items():
+        raw = extracted.get(field)
+        if not isinstance(raw, str) or not raw.strip():
+            continue
+        value = raw.strip()[:limit]
+        if field == "description":
+            place(field, value, True, "ai_summary")  # a summary by nature, and labelled as one
+            continue
+        quote = str(quotes.get(field) or "").strip()[:1000]
+        quote_ok = _evidence_supported(quote, corpus)
+        place(field, value, quote_ok or _appears(value, corpus), "found_on_site", quote if quote_ok else None)
 
-        profile.description = pick("description") or profile.description or home.description
-        profile.industry = pick("industry", 160) or profile.industry
-        profile.value_proposition = pick("value_proposition") or profile.value_proposition
-        profile.country = pick("country", 120) or profile.country
-        profile.products = _clean_list(extracted.get("products")) or profile.products
-        profile.services = _clean_list(extracted.get("services")) or profile.services
-        profile.target_markets = _clean_list(extracted.get("target_markets")) or profile.target_markets
-        profile.differentiators = _clean_list(extracted.get("differentiators")) or profile.differentiators
-        profile.confidence = round(0.4 + 0.5 * (supported / total), 2) if total else 0.4
+    for field in _LIST_FIELDS:
+        items = _clean_list(extracted.get(field))
+        found = [i for i in items if _appears(i, corpus)]
+        missing = [i for i in items if i not in found]
+        if confirmed or field in user_fields:
+            if items and items != getattr(profile, field):
+                suggestions[field] = {"value": items, "found_on_site": not missing, "quote": None}
+            continue
+        if found:
+            place(field, found, True, "found_on_site")
+        if missing:
+            suggestions[field] = {"value": missing, "found_on_site": False, "quote": None}
+
+    if not confirmed:
+        profile.confidence = round(0.4 + 0.5 * (supported_count / total), 2) if total else 0.4
         profile.status = BusinessProfileStatus.EXTRACTED
-    profile.extracted_data = {"mode": "ai", "findings_total": total, "findings_with_evidence": supported}
+    profile.extracted_data = {**keep, "mode": "ai", "findings_total": total, "findings_with_evidence": supported_count}

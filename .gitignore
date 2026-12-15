@@ -29,6 +29,9 @@ out/
 next-env.d.ts
 
 # Local data and logs
+*.db
+*.sqlite
+*.sqlite3
 *.log
 logs/
 .local/

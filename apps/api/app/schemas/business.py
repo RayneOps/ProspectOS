@@ -24,6 +24,12 @@ class BusinessProfileUpdate(BaseModel):
     country: str | None = Field(default=None, max_length=120)
 
 
+class ProfileSuggestion(BaseModel):
+    value: str | list[str]
+    found_on_site: bool
+    quote: str | None = None
+
+
 class BusinessProfileOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -43,6 +49,11 @@ class BusinessProfileOut(BaseModel):
     status: str
     is_primary: bool
     analysis_mode: str | None = None
+    # Where each field's value came from: found_on_site, ai_summary or edited_by_you.
+    field_status: dict[str, str] = Field(default_factory=dict)
+    field_quotes: dict[str, str] = Field(default_factory=dict)
+    # Proposed values that were not applied: unsupported by the pages, or differing from your own.
+    suggestions: dict[str, ProfileSuggestion] = Field(default_factory=dict)
     updated_at: datetime
 
 

@@ -38,10 +38,19 @@ async function parseError(res: Response): Promise<ApiError> {
   }
 }
 
+function requestRefresh(): Promise<Response> {
+  return fetch(`${API_URL}/auth/refresh`, { method: "POST", credentials: "include" });
+}
+
 export async function refreshAccessToken(): Promise<boolean> {
   refreshing ??= (async () => {
     try {
-      const res = await fetch(`${API_URL}/auth/refresh`, { method: "POST", credentials: "include" });
+      let res = await requestRefresh();
+      // Another tab renewed the session a moment ago. The browser now holds its new cookie: try once more.
+      if (res.status === 401 && (await res.clone().json().catch(() => null))?.error?.code === "refresh_in_progress") {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        res = await requestRefresh();
+      }
       if (!res.ok) return false;
       const data = await res.json();
       session.accessToken = data.access_token;
@@ -106,6 +115,9 @@ export type BusinessProfile = {
   status: "draft" | "extracted" | "confirmed";
   is_primary: boolean;
   analysis_mode: "ai" | "metadata_only" | null;
+  field_status: Record<string, "found_on_site" | "ai_summary" | "edited_by_you">;
+  field_quotes: Record<string, string>;
+  suggestions: Record<string, { value: string | string[]; found_on_site: boolean; quote: string | null }>;
   updated_at: string;
 };
 export type ResearchRun = {

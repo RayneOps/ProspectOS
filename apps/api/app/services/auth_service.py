@@ -23,6 +23,10 @@ from app.models.identity import Account, Membership, Role, User, UserSession, Wo
 # Verified against when the email is unknown, so a wrong email and a wrong password take similar time.
 _DUMMY_HASH = hash_password("not-a-real-password-for-timing-only")
 
+# Two tabs can present the same refresh token within moments of each other. Inside this window the
+# second one is refused without treating it as theft.
+_ROTATION_GRACE = timedelta(seconds=10)
+
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
@@ -147,13 +151,21 @@ def refresh_session(
     user_agent: str | None = None,
 ) -> tuple[User, str, str]:
     """Rotate a refresh token. Presenting one that was already rotated is treated as theft: every session is revoked."""
-    session = db.query(UserSession).filter(UserSession.token_hash == hash_token(refresh_token)).first()
+    # Row lock: concurrent refreshes of one token are handled one at a time.
+    session = (
+        db.query(UserSession)
+        .filter(UserSession.token_hash == hash_token(refresh_token))
+        .with_for_update()
+        .first()
+    )
     if session is None:
         raise UnauthorizedError("Session is not valid", code="session_invalid")
 
     now = _now()
     if session.revoked_at is not None:
         if session.replaced_by_id is not None:
+            if now - session.revoked_at <= _ROTATION_GRACE:
+                raise UnauthorizedError("Session was just renewed", code="refresh_in_progress")
             db.query(UserSession).filter(UserSession.user_id == session.user_id, UserSession.revoked_at.is_(None)).update(
                 {UserSession.revoked_at: now}, synchronize_session=False
             )
