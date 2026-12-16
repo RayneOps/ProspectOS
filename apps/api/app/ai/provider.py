@@ -48,6 +48,7 @@ class NVIDIAProvider:
             "Content-Type": "application/json",
         }
         payload: dict[str, Any] = {
+            **settings.chat_extra_body,
             "model": model,
             "messages": messages,
             "temperature": temperature,

@@ -70,6 +70,12 @@ def structured_completion(
         temperature=0.1,
         max_tokens=max_tokens,
     )
+    if (response.get("choices") or [{}])[0].get("finish_reason") == "length":
+        raise ProviderError(
+            "The AI answer was cut off before it finished. Try again, or ask your administrator to raise the "
+            "token limit or turn off the model's thinking mode.",
+            code="ai_output_truncated",
+        )
     try:
         content = response["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
