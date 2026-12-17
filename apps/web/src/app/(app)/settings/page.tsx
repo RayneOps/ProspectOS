@@ -5,6 +5,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Alert, Button, Card, Field } from "@/components/ui";
 import { api, ApiError, type Invite, type Member, type Workspace } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { DataControls } from "./data-controls";
+import { WorkspaceAccess } from "./workspace-access";
 
 export default function SettingsPage() {
   const { state, can } = useAuth();
@@ -94,6 +96,8 @@ export default function SettingsPage() {
         {error && <div className="mt-3"><Alert>{error}</Alert></div>}
         <p className="mt-4 text-xs text-fg-subtle">Switch workspace from the menu at the top of the page.</p>
       </Card>
+      {can("manage_settings") && <DataControls workspaces={workspaces} currentId={me.workspace.id} />}
+      {manage && members.length > 0 && <WorkspaceAccess workspaces={workspaces} members={members} />}
       {manage && (
         <Card title="Members">
           <ul className="divide-y divide-border text-sm">

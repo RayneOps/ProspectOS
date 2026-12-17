@@ -102,6 +102,10 @@ def create_app() -> FastAPI:
     from app.api.v1.knowledge import router as knowledge_router
     from app.api.v1.usage import router as usage_router
     from app.api.v1.assistant import router as assistant_router
+    from app.api.v1.pipeline import router as pipeline_router
+    from app.api.v1.sources import router as sources_router
+    from app.api.v1.reports import router as reports_router
+    from app.api.v1.data import router as data_router
     from app.api.v1.outreach import router as outreach_router
     from app.api.v1.opportunities import router as opportunities_router
     from app.api.v1.people import router as people_router
@@ -121,6 +125,10 @@ def create_app() -> FastAPI:
     app.include_router(knowledge_router, prefix=settings.api_v1_prefix)
     app.include_router(usage_router, prefix=settings.api_v1_prefix)
     app.include_router(assistant_router, prefix=settings.api_v1_prefix)
+    app.include_router(pipeline_router, prefix=settings.api_v1_prefix)
+    app.include_router(sources_router, prefix=settings.api_v1_prefix)
+    app.include_router(reports_router, prefix=settings.api_v1_prefix)
+    app.include_router(data_router, prefix=settings.api_v1_prefix)
     app.include_router(outreach_router, prefix=settings.api_v1_prefix)
     app.include_router(opportunities_router, prefix=settings.api_v1_prefix)
     app.include_router(people_router, prefix=settings.api_v1_prefix)

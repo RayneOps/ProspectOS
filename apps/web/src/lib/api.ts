@@ -272,3 +272,17 @@ export type AssistantTask = {
   result: { answer?: string; citations?: { kind: string; id: string }[]; proposed_actions?: AssistantAction[]; clarifying_question?: string | null; data_gaps?: string[]; dropped_unverifiable_items?: number; limits?: string };
 };
 export type AssistantPage = { items: AssistantTask[]; total: number; page: number; page_size: number };
+
+export type PipelineStatus = "new" | "researching" | "qualified" | "disqualified" | "contacted" | "opportunity" | "won" | "lost";
+export type PipelineItem = {
+  id: string; company_id: string; company_name: string; contact_id: string | null; contact_name: string | null; status: PipelineStatus;
+  owner_user_id: string | null; owner_email: string | null; next_action: string | null; follow_up_on: string | null; overdue: boolean;
+  notes: string | null; outcome: string | null; contacted_at: string | null; source: string; updated_at: string;
+};
+export type PipelinePage = { items: PipelineItem[]; total: number; page: number; page_size: number };
+export type PipelineEvent = { id: string; kind: string; summary: string; user_email: string | null; created_at: string };
+export type WorkspaceReport = {
+  workspace: { id: string; name: string }; generated_at: string;
+  records: { companies: number; people: number; assessments: number; drafts: number; drafts_approved: number };
+  pipeline: Record<PipelineStatus, number>; note: string;
+};

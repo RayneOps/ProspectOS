@@ -575,7 +575,13 @@ def decide(db: Session, ctx: AuthContext, row: OpportunityReport, decision: str,
         else:
             lead_id = str(existing.id)
     db.commit()
-    return {"lead_id": lead_id}
+    item_id = None
+    if decision == "accepted":
+        from app.services.pipeline import from_report
+
+        item = from_report(db, ctx, row)
+        item_id = str(item.id) if item else None
+    return {"lead_id": lead_id, "pipeline_item_id": item_id}
 
 
 def add_signal(db: Session, ctx: AuthContext, company_id: uuid.UUID, kind: str, description: str, url: str | None, when: date | None) -> BuyingSignal:

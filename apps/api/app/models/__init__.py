@@ -44,6 +44,8 @@ __all__ = [
     "OpportunityReport",
     "AssistantTask",
     "OutreachDraft",
+    "PipelineItem",
+    "PipelineEvent",
     "BuyingSignal",
     "Company",
     "Contact",

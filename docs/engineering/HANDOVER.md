@@ -261,3 +261,27 @@ Built (tests deferred at the user's direction; see the earlier addendum):
 
 Checks actually run: `import app.main`, `alembic upgrade head`, `alembic check`, `tsc --noEmit`, and one live run each (draft for Jason Fried at Basecamp; assistant question) against the real NVIDIA model; edit and approve returned 200. Found and fixed during that run: `BusinessProfile.confirmed_at` does not exist (now uses `status`).
 Known limits: a draft's body may state things beyond its cited evidence (the model cannot be fully constrained); the draft therefore carries a warning that only the listed reasons are quote-backed. Not verified: the new pages in a browser, approval of assistant actions, viewer/member role behaviour, quota behaviour for these routes, cross-workspace isolation for the new tables. No tests written.
+
+## Milestone 8 (H/I): client workspaces and lightweight pipeline
+
+Built (tests deferred at the user's direction):
+- Migration `0008` (`pipeline_items`, `pipeline_events`); applied; `alembic check` clean.
+- `services/pipeline.py`, `api/v1/pipeline.py`: the eight spec statuses (New, Researching, Qualified, Disqualified, Contacted, Opportunity, Won, Lost), owner (must be an account member who can open the workspace), next action, manual follow-up date, notes, optional outcome, append-only history with actor. One open item per company. "Contacted" is recorded by hand and labelled as not proof of sending. Accepting an opportunity report adds the company as Qualified. `GET /pipeline/report/summary` is a per-workspace (per-client) summary.
+- Web: `/pipeline` (board and list, filters, overdue, quick status, history, summary); Settings gained "Workspace access" (assign/remove Member and Viewer per workspace; Owner/Admin shown as seeing every workspace). Per-workspace membership itself was built in Milestone 3.
+- Not built: client approval-request workflow beyond draft approve/reject; client-facing export.
+
+Checks run: `import app.main`, `alembic upgrade/check`, `tsc --noEmit`, and live API calls: add, duplicate refused, status change with history, overdue flag, owner outside the account refused, summary, a second workspace sees 0 items and gets 404 for the first workspace's item. Not verified: the pages in a browser, Member/Viewer role behaviour on the new routes, owner assignment for an assigned Member, background-job ownership for the new run types, exports. No tests written.
+
+## Milestone 9 (J/K/L): country coverage, reports, integrations status, data controls
+
+Built (tests deferred at the user's direction):
+- `services/sources.py`, `api/v1/sources.py`: `GET /coverage` (six researched countries with official-portal notes from docs 10/17, baseline sources, and measured counts of the workspace's own records by country/source) and `GET /integrations` (provider status using the build pack vocabulary; "live-tested" only when this workspace has recorded successful AI calls; no secrets returned). No registry is integrated.
+- `api/v1/reports.py`: `GET /analytics/report?days=` with 12 metrics, each with definition, numerator, denominator, link and a "not enough data" rule below 20 records; distributions; a list of unsupported metrics. CSV/PDF export not built.
+- `api/v1/data.py`: `GET /data/retention`, `GET /data/export` (workspace JSON; Owner/Admin via manage_settings), `DELETE /data/workspace/{id}` (non-default, not current, name must be typed). CLI `python -m app.cli retention purge-audit` (12-month audit events).
+- Web: `/sources`, `/reports`, Settings "Your data".
+- Not built: account closure/deletion, inactive-account notices, automated retention jobs, PDF/CSV reports, per-country source adapters.
+
+Checks run: `import app.main`, `import app.cli`, `tsc --noEmit`, live API: coverage, integrations (no key text in response), report, export (all sections non-empty). **Workspace deletion was not exercised** (the run was blocked by the tool's permission check, and the test workspace "Client B" still exists); the cascade across all tables is therefore unverified. Not verified in a browser: any new page.
+
+## Build status
+All milestones in the build order except G (campaign management, deferred by design) are implemented. Automated tests were deferred at the user's direction after the 80-test run recorded earlier; the suite needs updating and re-running, and the web pages need a browser pass. See the final report.

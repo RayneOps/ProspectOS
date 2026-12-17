@@ -1,4 +1,5 @@
-"""Operator commands. Run on the server: python -m app.cli beta list | approve <email> | suspend <email>"""
+"""Operator commands. Run on the server: python -m app.cli beta list | approve <email> | suspend <email>
+                         python -m app.cli retention purge-audit   (delete audit events older than 12 months)"""
 from __future__ import annotations
 
 import sys
@@ -8,6 +9,16 @@ from app.models.identity import Account, User
 
 
 def main(argv: list[str]) -> int:
+    if argv[:2] == ["retention", "purge-audit"]:
+        from datetime import datetime, timedelta, timezone
+
+        from app.models.agents import AuditLog
+
+        with SessionLocal() as db:
+            n = db.query(AuditLog).filter(AuditLog.created_at < datetime.now(timezone.utc) - timedelta(days=365)).delete()
+            db.commit()
+        print(f"Deleted {n} audit event(s) older than 12 months.")
+        return 0
     if not argv or argv[0] != "beta" or len(argv) < 2 or argv[1] not in {"list", "approve", "suspend"}:
         print(__doc__)
         return 2
