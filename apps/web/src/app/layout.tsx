@@ -1,22 +1,23 @@
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
+import { Inter, Space_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { AuthProvider } from "@/lib/auth";
 
 import "./globals.css";
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const grotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-grotesk", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "ProspectOS", template: "%s | ProspectOS" },
-  description: "ProspectOS: your autonomous GTM team.",
+  description: "ProspectOS finds companies worth pursuing, shows the evidence, and helps you prepare outreach you control.",
   robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={geist.variable}>
+    <html lang="en" className={`${inter.variable} ${grotesk.variable}`}>
       <body>
         <AuthProvider>{children}</AuthProvider>
       </body>

@@ -285,3 +285,17 @@ Checks run: `import app.main`, `import app.cli`, `tsc --noEmit`, live API: cover
 
 ## Build status
 All milestones in the build order except G (campaign management, deferred by design) are implemented. Automated tests were deferred at the user's direction after the 80-test run recorded earlier; the suite needs updating and re-running, and the web pages need a browser pass. See the final report.
+
+## Pre-test review: requirements check and UI pass (2026-12-17)
+
+### What has been achieved before the testing phase
+Milestones built (all without a new automated test run after the 80-test pass recorded earlier, at the user's direction): knowledge/ICP, beta approval and quotas, per-workspace membership, discovery, people, opportunities, assistant and outreach drafts, pipeline and workspace access, coverage, reports, integrations status and data controls. Migrations 0001–0008 are applied and `alembic check` is clean.
+
+### Requirements check against `docs/product/prospectos-v1` (honest status)
+Met: A profile/ICP with sources and edits; C contacts with truthful per-field labels; D separate fit, need, signals, likelihood, confidence, unknowns; E assistant grounded in workspace data, approval checkpoints, history; F editable drafts, version history, approve/reject, nothing sent; H separate client workspaces, four roles, invitations, per-workspace assignment; I eight statuses, owner, next action, follow-up, history; K metrics with definitions and denominators; L provider status truthful, quotas, export and delete; J coverage disclosure with no completeness claim.
+Partly met: B company discovery works from CSV and a company's own site only; there is no search provider (Brave not approved), so natural-language search, lookalikes, market maps and technology filters are not built. C phone discovery, public-profile references, bulk enrichment, tags/history not built. D comparison and timeline views not built. E/F message templates not built; assistant proposes three actions only (draft, assess, find people). H client approval requests and a full activity feed not built (pipeline history and draft decisions exist). J no real African discovery run, no African registry integrated. K CSV/PDF report export not built. L audit-log writing and account closure not built; export is JSON only.
+Not met (acceptance journey): step 5 (search companies in an African market) and step 14 (two-client demonstration in the UI) have not been demonstrated.
+Not verified: every new page in a browser, role checks for Member/Viewer on the new routes, quota behaviour on new routes, workspace deletion across all tables, and any end-to-end user journey.
+
+### UI pass
+Brand tokens from `FRONTEND_DESIGN.md` applied (Obsidian, Glacier White, Electric Cobalt, Intelligence Teal; Space Grotesk and Inter). New public landing page at `/`, split sign-in and sign-up layout, grouped sidebar by workstream, a dashboard rebuilt around the real workflow with live counts and a next-step prompt, and shared `PageHeader`, `StatusPill` and `EmptyState` components. Checked: `tsc --noEmit` clean; pages return 200 from the dev server. Not checked: visual review in a browser, mobile layout, accessibility audit, contrast measurement.
