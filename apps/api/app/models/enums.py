@@ -29,6 +29,7 @@ class ResearchType(StrEnum):
     BUYING_SIGNALS = "buying_signals"
     SEGMENTATION = "segmentation"
     ICP = "icp"
+    DISCOVERY = "discovery"
 
 
 class RunStatus(StrEnum):

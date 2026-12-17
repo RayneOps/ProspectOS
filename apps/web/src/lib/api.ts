@@ -88,6 +88,21 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown;
   return (await res.json()) as T;
 }
 
+/** Download a file the API returns (for example a CSV export) as text, with the same auth headers as `api`. */
+export async function apiText(path: string): Promise<string> {
+  const headers: Record<string, string> = {};
+  if (session.accessToken) headers.Authorization = `Bearer ${session.accessToken}`;
+  if (session.accountId) headers["X-Account-ID"] = session.accountId;
+  if (session.workspaceId) headers["X-Workspace-ID"] = session.workspaceId;
+  let res = await fetch(`${API_URL}${path}`, { credentials: "include", headers });
+  if (res.status === 401 && (await refreshAccessToken()) && session.accessToken) {
+    headers.Authorization = `Bearer ${session.accessToken}`;
+    res = await fetch(`${API_URL}${path}`, { credentials: "include", headers });
+  }
+  if (!res.ok) throw await parseError(res);
+  return res.text();
+}
+
 // ---- Types mirroring the API schemas -------------------------------------------------------------
 
 export type User = { id: string; email: string; full_name: string; timezone: string };
@@ -190,3 +205,17 @@ export type Overview = {
   recommendations: { id: string; title: string; detail: string; evidence: string; link: string }[];
   notes: string[];
 };
+
+export type Criteria = { query: string; countries: string[]; industries: string[]; keywords: string[]; exclusions: string[] };
+export type SavedSearch = { id: string; name: string; icp_id: string | null; criteria: Criteria; last_run_at: string | null; last_run_id: string | null; run_count: number; created_at: string };
+export type CompanyCandidate = {
+  id: string; search_id: string | null; company_id: string | null; found_in_run_id: string | null; name: string; domain: string | null;
+  website_url: string | null; description: string | null; country: string | null; city: string | null; industry: string | null;
+  employee_range: string | null; source_provider: string; source_url: string | null;
+  verification_status: "user_provided" | "website_confirmed" | "unconfirmed"; confidence: number | null;
+  evidence: { field: string; value: string; quote: string; url: string }[]; unverified: Record<string, string>;
+  fit: "strong" | "partial" | "weak" | "unclear" | null; fit_reasons: { statement: string; quote: string; url: string }[];
+  state: "new" | "saved" | "excluded"; first_seen_at: string; last_seen_at: string;
+};
+export type CandidatePage = { items: CompanyCandidate[]; total: number; page: number; page_size: number };
+export type DiscoveryStatus = { search_configured: boolean; search_provider: string | null; search_note: string | null; max_pages_per_run: number; csv_max_rows: number };

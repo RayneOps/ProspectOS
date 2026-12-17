@@ -119,6 +119,12 @@ class Settings(BaseSettings):
     # Data providers
     data_provider_timeout: int = 30
     hunter_api_key: str = ""
+    # Brave Search is a candidate provider only. It needs a payment card to activate, so it stays unset until approved.
+    brave_search_api_key: str = ""
+    discovery_max_pages_per_run: int = 10
+    discovery_csv_max_rows: int = 500
+    discovery_max_candidates: int = 5000
+    discovery_csv_max_bytes: int = 500_000
     companies_house_api_key: str = ""
 
     # Outreach safety

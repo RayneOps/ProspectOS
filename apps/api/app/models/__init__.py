@@ -3,6 +3,7 @@ from __future__ import annotations
 from .enums import *
 from .identity import *
 from .intelligence import *
+from .discovery import *
 from .prospecting import *
 from .outreach import *
 from .pipeline import *
@@ -36,6 +37,8 @@ __all__ = [
     "MarketSegment",
     "KnowledgeItem",
     "WorkspaceMember",
+    "SavedSearch",
+    "CompanyCandidate",
     "BuyingSignal",
     "Company",
     "Contact",
