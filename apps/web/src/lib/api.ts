@@ -219,3 +219,17 @@ export type CompanyCandidate = {
 };
 export type CandidatePage = { items: CompanyCandidate[]; total: number; page: number; page_size: number };
 export type DiscoveryStatus = { search_configured: boolean; search_provider: string | null; search_note: string | null; max_pages_per_run: number; csv_max_rows: number };
+
+export type EmailState = "verified" | "publicly_listed" | "provider_unverified" | "inferred" | "unknown" | "conflicting" | "outdated";
+export type Person = {
+  id: string; company_id: string; company_name: string; full_name: string; title: string | null; seniority: string | null; function: string | null;
+  email: string | null; email_state: EmailState; is_generic_address: boolean; linkedin_url: string | null; source_provider: string;
+  source_url: string | null; data_freshness_at: string | null;
+  provenance: Record<string, { source: string; url: string | null; quote: string | null; retrieved_at: string; inferred: boolean }>;
+  association: { quote: string | null; url: string | null; retrieved_at: string; note?: string }[];
+  conflicts: { field: string; existing: string | null; incoming: string | null; source: string; url: string | null; seen_at: string }[];
+  role_relevance: "strong" | "partial" | "weak" | "unclear" | null; role_relevance_reason: string | null;
+  suppressed: boolean; suppression_reason: string | null;
+};
+export type PeoplePage = { items: Person[]; total: number; page: number; page_size: number };
+export type CsvPreview = { headers: string[]; suggested_mapping: Record<string, string>; row_count: number; sample: Record<string, string>[]; fields: string[] };

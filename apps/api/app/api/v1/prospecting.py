@@ -18,6 +18,7 @@ from app.schemas.prospecting import (
     CompanyIn, CompanyOut, ContactIn, ContactOut, DiscoverIn, DiscoverOut, LeadIn, LeadOut, ListIn,
     ListMembersIn, ListOut, RegistryCandidate, RegistrySearchIn,
 )
+from app.services import people as people_svc
 from app.services import providers as prov
 
 router = APIRouter(prefix="/prospecting", tags=["prospecting"])
@@ -120,9 +121,11 @@ def discover(company_id: uuid.UUID, body: DiscoverIn, ctx: AuthContext = Depends
         company.data_freshness_at = _now()
     else:
         contacts = prov.hunter_domain_search(company.domain_normalized)
-    added, existing = _upsert_contacts(db, ctx, company, contacts)
+    counts = people_svc.upsert_many(db, account_id=ctx.account.id, workspace_id=ctx.workspace.id, company=company, items=contacts)
     db.commit()
-    return DiscoverOut(provider=body.provider, contacts_added=len(added), contacts_existing=existing, company=CompanyOut.model_validate(company))
+    return DiscoverOut(provider=body.provider, contacts_added=counts["created"],
+                       contacts_existing=counts["existing"] + counts["enriched"] + counts["conflict"] + counts["suppressed"],
+                       company=CompanyOut.model_validate(company))
 
 
 @router.get("/contacts", response_model=list[ContactOut])
@@ -140,12 +143,17 @@ def add_contact(body: ContactIn, ctx: AuthContext = Depends(require(MANAGE_PROSP
     email = (body.email or "").strip().lower() or None
     if email and ("@" not in email or "." not in email.split("@")[-1]):
         raise ValidationAppError("That email address does not look valid", code="invalid_email")
-    added, _ = _upsert_contacts(db, ctx, company, [prov.NormalizedContact(
-        full_name=body.full_name.strip(), email=email, title=body.title, linkedin_url=body.linkedin_url, source_provider="manual")])
-    if not added:
-        raise ConflictError("A contact with this email already exists", code="contact_exists")
+    contact, outcome = people_svc.upsert_contact(
+        db, account_id=ctx.account.id, workspace_id=ctx.workspace.id, company=company,
+        item=prov.NormalizedContact(full_name=body.full_name.strip(), email=email, title=body.title,
+                                    linkedin_url=body.linkedin_url, source_provider="manual"))
+    if outcome == "suppressed":
+        raise ConflictError("That address is on your do-not-contact list", code="suppressed")
+    if outcome != "created" or contact is None:
+        db.rollback()
+        raise ConflictError("This person already exists for that company", code="contact_exists")
     db.commit()
-    return added[0]
+    return contact
 
 
 def _lead_out(lead: Lead, contact: Contact, company: Company) -> LeadOut:

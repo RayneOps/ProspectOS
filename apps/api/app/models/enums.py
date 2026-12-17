@@ -30,6 +30,7 @@ class ResearchType(StrEnum):
     SEGMENTATION = "segmentation"
     ICP = "icp"
     DISCOVERY = "discovery"
+    CONTACTS = "contacts"
 
 
 class RunStatus(StrEnum):
@@ -130,6 +131,8 @@ class SuppressionReason(StrEnum):
     BOUNCE = "bounce"
     COMPLAINT = "complaint"
     MANUAL = "manual"
+    OBJECTION = "objection"
+    DELETION_REQUEST = "deletion_request"
 
 
 class SendingProvider(StrEnum):

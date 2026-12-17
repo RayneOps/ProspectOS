@@ -17,6 +17,7 @@ const NAV = [
   { href: "/icps", label: "ICPs" },
   { href: "/discovery", label: "Discovery" },
   { href: "/prospects", label: "Prospects" },
+  { href: "/people", label: "People" },
   { href: "/performance", label: "Performance" },
   { href: "/settings", label: "Settings" },
 ];

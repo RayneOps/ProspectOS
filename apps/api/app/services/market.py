@@ -147,6 +147,10 @@ def execute_research(db: Session, run_id: uuid.UUID) -> None:
             run_competitor_research(db, run)
         elif run.research_type == ResearchType.SEGMENTATION:
             run_segment_research(db, run)
+        elif run.research_type == ResearchType.CONTACTS:
+            from app.services.people import run_contact_discovery
+
+            run_contact_discovery(db, run)
         elif run.research_type == ResearchType.DISCOVERY:
             from app.services.discovery import run_discovery
 

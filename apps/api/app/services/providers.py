@@ -43,6 +43,9 @@ class NormalizedContact:
     phone: str | None = None
     source_provider: str = "manual"
     source_url: str | None = None
+    email_state: str = "unknown"
+    association: list = field(default_factory=list)
+    title_quote: str | None = None
     raw: dict = field(default_factory=dict)
 
 
@@ -103,7 +106,7 @@ def website_public_discover(domain: str) -> tuple[NormalizedCompany, list[Normal
         label = "General contact" if local in _GENERIC_LOCALS else local.replace(".", " ").title()
         contacts.append(NormalizedContact(full_name=f"{label} ({address})"[:240], email=address,
                                           source_provider="website_public", source_url=fetched.final_url,
-                                          raw={"generic": local in _GENERIC_LOCALS}))
+                                          email_state="publicly_listed", raw={"generic": local in _GENERIC_LOCALS}))
     return company, contacts[:10]
 
 
@@ -129,9 +132,11 @@ def hunter_domain_search(domain: str, limit: int = 10) -> list[NormalizedContact
         contacts.append(NormalizedContact(
             full_name=name[:240], email=email, title=item.get("position"), first_name=first, last_name=last,
             seniority=item.get("seniority"), department=item.get("department"), linkedin_url=item.get("linkedin"),
-            phone=item.get("phone_number"), source_provider="hunter",
-            source_url=(sources[0].get("uri") if sources else None),
-            raw={"confidence": item.get("confidence"), "type": item.get("type")},
+            phone=None,  # personal numbers are not collected from providers
+            source_provider="hunter", source_url=(sources[0].get("uri") if sources else None),
+            email_state="verified" if (item.get("verification") or {}).get("status") == "valid" else "provider_unverified",
+            raw={"confidence": item.get("confidence"), "type": item.get("type"),
+                 "provider_verification": (item.get("verification") or {}).get("status")},
         ))
     return contacts
 

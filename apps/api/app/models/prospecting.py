@@ -93,6 +93,17 @@ class Contact(UUIDMixin, OwnershipMixin, TimestampMixin, Base):
     data_freshness_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     raw_data: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
     status: Mapped[str] = mapped_column(String(40), default="active", nullable=False)
+    # verified | publicly_listed | provider_unverified | inferred | unknown | conflicting. "outdated" is worked out
+    # from data_freshness_at when the record is read. Syntax or domain checks never make an address "verified".
+    email_state: Mapped[str] = mapped_column(String(24), default="unknown", server_default="unknown", nullable=False)
+    # Where each field came from: {"title": {"source", "url", "quote", "retrieved_at", "inferred"}, ...}
+    field_provenance: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"), nullable=False)
+    # Evidence that the person works at the company: [{"quote", "url", "retrieved_at"}]
+    association: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"), nullable=False)
+    # Disagreements between sources, kept for the user to settle: [{"field", "existing", "incoming", "source", "seen_at"}]
+    conflicts: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"), nullable=False)
+    suppressed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    suppression_reason: Mapped[str | None] = mapped_column(String(40))
 
 
 class Lead(UUIDMixin, OwnershipMixin, TimestampMixin, Base):
