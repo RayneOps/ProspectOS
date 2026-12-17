@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { Alert, Button, Card, Field, Spinner } from "@/components/ui";
@@ -185,6 +186,8 @@ export default function BusinessPage() {
               <div className="flex gap-3">
                 <Button type="submit" disabled={busy}>Save changes</Button>
                 <Button type="button" variant="secondary" disabled={busy || profile.status === "confirmed"} onClick={confirm}>{profile.status === "confirmed" ? "Confirmed" : "Confirm profile"}</Button>
+                {profile.status === "confirmed" && profile.confirmed_at && <span className="self-center text-xs text-fg-subtle">Confirmed {new Date(profile.confirmed_at).toLocaleDateString()}</span>}
+                {profile.status === "confirmed" && <Link href="/icps" className="self-center text-sm font-medium text-accent hover:underline">Next: ideal customer profiles →</Link>}
               </div>
             )}
           </form>

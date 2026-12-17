@@ -105,6 +105,12 @@ class Settings(BaseSettings):
     website_fetch_max_bytes: int = 2 * 1024 * 1024
     website_fetch_max_redirects: int = 3
     allow_private_network_fetch: bool = False
+    respect_robots_txt: bool = True
+    robots_cache_seconds: int = 3600
+    fetch_user_agent: str = "ProspectOSBot/0.1 (+https://prospect.rayneops.dev)"
+    # Knowledge directory limits, per workspace.
+    knowledge_max_items: int = 50
+    knowledge_max_chars: int = 100_000
 
     # Data providers
     data_provider_timeout: int = 30

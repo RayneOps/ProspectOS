@@ -13,6 +13,7 @@ const NAV = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/business", label: "Business profile" },
   { href: "/market", label: "Market" },
+  { href: "/knowledge", label: "Knowledge" },
   { href: "/icps", label: "ICPs" },
   { href: "/prospects", label: "Prospects" },
   { href: "/performance", label: "Performance" },

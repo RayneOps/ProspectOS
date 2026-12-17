@@ -39,7 +39,7 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def parse_page(url: str, html: str) -> ParsedPage:
+def parse_page(url: str, html: str, max_chars: int = _MAX_TEXT_PER_PAGE) -> ParsedPage:
     soup = BeautifulSoup(html, "lxml")
     for tag in soup(["script", "style", "noscript", "svg", "iframe", "template"]):
         tag.decompose()
@@ -51,7 +51,7 @@ def parse_page(url: str, html: str) -> ParsedPage:
 
     title = soup.title.get_text(" ", strip=True) if soup.title else None
     headings = [h.get_text(" ", strip=True) for h in soup.find_all(["h1", "h2", "h3"])][:30]
-    text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))[:_MAX_TEXT_PER_PAGE]
+    text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))[:max_chars]
     links = [urljoin(url, a["href"]) for a in soup.find_all("a", href=True)][:300]
     return ParsedPage(
         url=url,

@@ -54,6 +54,8 @@ class BusinessProfileOut(BaseModel):
     field_quotes: dict[str, str] = Field(default_factory=dict)
     # Proposed values that were not applied: unsupported by the pages, or differing from your own.
     suggestions: dict[str, ProfileSuggestion] = Field(default_factory=dict)
+    # When the user confirmed the profile (the last time they reviewed it as a whole).
+    confirmed_at: datetime | None = None
     updated_at: datetime
 
 

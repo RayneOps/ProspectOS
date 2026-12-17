@@ -118,6 +118,7 @@ export type BusinessProfile = {
   field_status: Record<string, "found_on_site" | "ai_summary" | "edited_by_you">;
   field_quotes: Record<string, string>;
   suggestions: Record<string, { value: string | string[]; found_on_site: boolean; quote: string | null }>;
+  confirmed_at: string | null;
   updated_at: string;
 };
 export type ResearchRun = {
@@ -160,6 +161,11 @@ export type Icp = {
   current_version_number: number; current: IcpVersion | null; updated_at: string;
 };
 export type IcpDetail = Icp & { versions: IcpVersion[] };
+
+export type KnowledgeItem = {
+  id: string; kind: "note" | "file" | "url"; title: string; preview: string; char_count: number;
+  source_url: string | null; source_name: string | null; retrieved_at: string | null; created_at: string;
+};
 
 export type Member = { membership_id: string; user_id: string; email: string; full_name: string; role: string; status: string };
 export type Invite = { id: string; email: string; role: string; expires_at: string; invite_url: string | null; email_sent: boolean };

@@ -2,14 +2,17 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy.orm import Session
 
 from app.core.deps import AuthContext, get_auth_context, require
 from app.core.permissions import MANAGE_INTELLIGENCE
 from app.db.session import get_db
-from app.models.enums import IcpStatus
-from app.models.intelligence import IcpDefinition, IcpVersion
+from app.api.v1.business import _run_out
+from app.models.enums import IcpStatus, ResearchType, RunStatus
+from app.models.intelligence import IcpDefinition, IcpVersion, ResearchRun
+from app.schemas.business import ResearchRunOut
+from app.services.jobs import dispatch
 from app.schemas.market import (
     IcpCreate, IcpDetail, IcpGenerate, IcpOut, IcpStatusUpdate, IcpVersionCreate, IcpVersionOut,
 )
@@ -41,9 +44,18 @@ def create(body: IcpCreate, ctx: AuthContext = Depends(require(MANAGE_INTELLIGEN
     return _out(db, svc.create_icp(db, ctx, name=body.name, description=body.description, content=body.content))
 
 
-@router.post("/generate", status_code=201, response_model=IcpOut)
-def generate(body: IcpGenerate, ctx: AuthContext = Depends(require(MANAGE_INTELLIGENCE)), db: Session = Depends(get_db)) -> IcpOut:
-    return _out(db, svc.generate_icp(db, ctx, body.name))
+@router.post("/generate", status_code=202, response_model=ResearchRunOut)
+def generate(body: IcpGenerate, background: BackgroundTasks,
+             ctx: AuthContext = Depends(require(MANAGE_INTELLIGENCE)), db: Session = Depends(get_db)) -> ResearchRunOut:
+    """Queue an ICP draft. It takes a minute or two, so the caller polls the run and then lists ICPs."""
+    svc.ensure_can_generate(db, ctx)
+    run = ResearchRun(account_id=ctx.account.id, workspace_id=ctx.workspace.id, research_type=ResearchType.ICP,
+                      status=RunStatus.QUEUED, query="icp draft", input={"name": body.name},
+                      created_by_user_id=ctx.user.id)
+    db.add(run)
+    db.commit()
+    dispatch("research.execute", run.id, "research", background)
+    return _run_out(run)
 
 
 @router.get("/{icp_id}", response_model=IcpDetail)

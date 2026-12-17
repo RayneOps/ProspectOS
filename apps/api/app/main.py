@@ -99,6 +99,7 @@ def create_app() -> FastAPI:
     from app.api.v1.analytics import router as analytics_router
     from app.api.v1.business import router as business_router
     from app.api.v1.icps import router as icps_router
+    from app.api.v1.knowledge import router as knowledge_router
     from app.api.v1.market import router as market_router
     from app.api.v1.members import router as members_router
     from app.api.v1.prospecting import router as prospecting_router
@@ -111,6 +112,7 @@ def create_app() -> FastAPI:
     app.include_router(market_router, prefix=settings.api_v1_prefix)
     app.include_router(members_router, prefix=settings.api_v1_prefix)
     app.include_router(icps_router, prefix=settings.api_v1_prefix)
+    app.include_router(knowledge_router, prefix=settings.api_v1_prefix)
     app.include_router(prospecting_router, prefix=settings.api_v1_prefix)
 
     return app

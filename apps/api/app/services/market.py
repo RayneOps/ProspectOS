@@ -11,6 +11,7 @@ from app.ai.structured import UNTRUSTED_RULE, ai_configured, record_ai_usage, st
 from app.core.errors import AppError, ProviderNotConfiguredError
 from app.models.enums import ResearchType, RunStatus
 from app.models.intelligence import BusinessProfile, Competitor, MarketSegment, ResearchRun, ResearchSource
+from app.services.knowledge import knowledge_block
 from app.services.web_fetch import fetch_page
 from app.services.website_analysis import parse_page
 
@@ -106,7 +107,9 @@ def run_segment_research(db: Session, run: ResearchRun) -> None:
     competitors = db.query(Competitor).filter(Competitor.workspace_id == run.workspace_id).limit(10).all()
     comp_text = "\n".join(f"- {c.name}: {c.positioning or c.description or 'no summary'}" for c in competitors) or "None provided"
     result = structured_completion(
-        _SEGMENT_SYSTEM, f"{business_context(profile)}\n\nCompetitors:\n{untrusted(comp_text)}",
+        _SEGMENT_SYSTEM,
+        f"{business_context(profile)}\n\nCompetitors:\n{untrusted(comp_text)}"
+        + knowledge_block(db, account_id=run.account_id, workspace_id=run.workspace_id),
         profile="reasoning", max_tokens=2000
     )
     record_ai_usage(db, account_id=run.account_id, workspace_id=run.workspace_id, result=result, purpose="segment_proposal")
@@ -144,6 +147,10 @@ def execute_research(db: Session, run_id: uuid.UUID) -> None:
             run_competitor_research(db, run)
         elif run.research_type == ResearchType.SEGMENTATION:
             run_segment_research(db, run)
+        elif run.research_type == ResearchType.ICP:
+            from app.services.icp import generate_icp_for_run
+
+            generate_icp_for_run(db, run)
         else:
             raise AppError("Unsupported research type", code="unsupported")
     except AppError as exc:

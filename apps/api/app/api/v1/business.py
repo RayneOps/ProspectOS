@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, BackgroundTasks, Depends
@@ -28,13 +29,13 @@ router = APIRouter(tags=["business"])
 
 
 def _profile_out(profile: BusinessProfile) -> BusinessProfileOut:
-    derived = ("status", "analysis_mode", "field_status", "field_quotes", "suggestions")
+    derived = ("status", "analysis_mode", "field_status", "field_quotes", "suggestions", "confirmed_at")
     data = {c: getattr(profile, c) for c in BusinessProfileOut.model_fields if c not in derived}
     extra = profile.extracted_data or {}
     return BusinessProfileOut.model_validate({
         **data, "status": profile.status.value, "analysis_mode": extra.get("mode"),
         "field_status": extra.get("field_status") or {}, "field_quotes": extra.get("field_quotes") or {},
-        "suggestions": extra.get("suggestions") or {},
+        "suggestions": extra.get("suggestions") or {}, "confirmed_at": extra.get("confirmed_at"),
     })
 
 
@@ -131,6 +132,7 @@ def confirm_profile(
 ) -> BusinessProfileOut:
     profile = _owned_profile(db, ctx, profile_id)
     profile.status = BusinessProfileStatus.CONFIRMED
+    profile.extracted_data = {**(profile.extracted_data or {}), "confirmed_at": datetime.now(timezone.utc).isoformat()}
     db.commit()
     return _profile_out(profile)
 

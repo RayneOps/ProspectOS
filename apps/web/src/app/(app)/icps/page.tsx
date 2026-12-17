@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { Alert, Button, Card, Field, Spinner } from "@/components/ui";
-import { api, ApiError, type Icp, type IcpContent, type IcpDetail } from "@/lib/api";
+import { api, ApiError, type Icp, type IcpContent, type IcpDetail, type ResearchRun } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 const LIST_KEYS = ["industries", "company_sizes", "regions", "buyer_roles", "pain_points", "buying_triggers", "exclusions"] as const;
@@ -46,6 +46,8 @@ export default function IcpPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => setIcps(await api<Icp[]>("/icps")), []);
   useEffect(() => { load().catch(() => setError("Could not load ICPs.")); }, [load]);
@@ -54,6 +56,20 @@ export default function IcpPage() {
     setBusy(true); setError(null);
     try { await fn(); await load(); } catch (e) { setError(e instanceof ApiError ? e.message : fail); } finally { setBusy(false); }
   };
+  // Drafting takes a minute or two, so it runs in the background and this page checks on it.
+  async function generate() {
+    setError(null); setNotice(null); setGenerating(true);
+    try {
+      let r = await api<ResearchRun>("/icps/generate", { method: "POST", json: {} });
+      while (r.status === "queued" || r.status === "running") {
+        await new Promise((res) => setTimeout(res, 3000));
+        r = await api<ResearchRun>(`/research/runs/${r.id}`);
+      }
+      if (r.status === "succeeded") { await load(); setNotice(r.summary ?? "Draft created."); }
+      else setError(r.error ?? "The draft could not be generated.");
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Could not generate an ICP."); }
+    finally { setGenerating(false); }
+  }
   const openIcp = (id: string) => run(async () => setOpen(await api<IcpDetail>(`/icps/${id}`)), "Could not open the ICP.");
 
   function create(e: FormEvent<HTMLFormElement>) {
@@ -89,12 +105,14 @@ export default function IcpPage() {
         </div>
         {canEdit && (
           <div className="flex gap-3">
-            <Button variant="secondary" onClick={() => run(() => api("/icps/generate", { method: "POST", json: {} }), "Could not generate an ICP.")} disabled={busy}>Generate draft</Button>
+            <Button variant="secondary" onClick={generate} disabled={busy || generating}>{generating ? "Drafting…" : "Generate draft"}</Button>
             <Button onClick={() => setCreating((v) => !v)}>{creating ? "Cancel" : "Write one"}</Button>
           </div>
         )}
       </div>
       {error && <Alert>{error}</Alert>}
+      {generating && <Alert tone="info">Drafting an ICP from your profile, website findings and knowledge. This usually takes one to two minutes; you can keep this page open.</Alert>}
+      {notice && <Alert tone="info">{notice}</Alert>}
 
       {creating && (
         <Card title="New ICP">

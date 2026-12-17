@@ -113,12 +113,16 @@ def test_icp_cites_only_findings_it_was_given_and_used(register, stub):
 
     stub["data"] = {"name": "Clinics", "summary": "s", "evidence_used": ["F1", "F9", "made-up"]}
     first = actor.post("/icps/generate", json={})
-    assert first.status_code == 201, first.text
-    assert first.json()["current"]["evidence_finding_ids"] == [finding["id"]]
+    assert first.status_code == 202, first.text
+    assert first.json()["status"] == "queued"
+    icps = actor.get("/icps").json()
+    assert icps[0]["current"]["evidence_finding_ids"] == [finding["id"]]
     assert "has served clinics since 2019" in stub["prompts"][-1][1]
 
     stub["data"] = {"name": "Other", "summary": "s", "evidence_used": []}
-    assert actor.post("/icps/generate", json={}).json()["current"]["evidence_finding_ids"] == []
+    assert actor.post("/icps/generate", json={}).status_code == 202
+    newest = [i for i in actor.get("/icps").json() if i["name"] == "Other"]
+    assert newest[0]["current"]["evidence_finding_ids"] == []
 
 
 def test_untrusted_wrapper_cannot_be_closed_from_inside():
