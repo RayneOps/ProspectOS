@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, BackgroundTasks, Depends
@@ -22,15 +23,21 @@ from app.schemas.business import (
     ResearchRunOut,
 )
 from app.services.jobs import dispatch
+from app.services.quota import enforce_costly_action
 from app.services.web_fetch import normalise_url
 
 router = APIRouter(tags=["business"])
 
 
 def _profile_out(profile: BusinessProfile) -> BusinessProfileOut:
-    data = {c: getattr(profile, c) for c in BusinessProfileOut.model_fields if c not in ("status", "analysis_mode")}
-    mode = (profile.extracted_data or {}).get("mode")
-    return BusinessProfileOut.model_validate({**data, "status": profile.status.value, "analysis_mode": mode})
+    derived = ("status", "analysis_mode", "field_status", "field_quotes", "suggestions", "confirmed_at")
+    data = {c: getattr(profile, c) for c in BusinessProfileOut.model_fields if c not in derived}
+    extra = profile.extracted_data or {}
+    return BusinessProfileOut.model_validate({
+        **data, "status": profile.status.value, "analysis_mode": extra.get("mode"),
+        "field_status": extra.get("field_status") or {}, "field_quotes": extra.get("field_quotes") or {},
+        "suggestions": extra.get("suggestions") or {}, "confirmed_at": extra.get("confirmed_at"),
+    })
 
 
 def _run_out(run: ResearchRun) -> ResearchRunOut:
@@ -86,6 +93,7 @@ def analyze_website(
         if body.company_name:
             profile.company_name = body.company_name.strip()
     db.flush()
+    enforce_costly_action(db, ctx)
     run = ResearchRun(
         account_id=ctx.account.id, workspace_id=ctx.workspace.id, research_type=ResearchType.WEBSITE,
         status=RunStatus.QUEUED, query=url, input={"business_profile_id": str(profile.id), "url": url},
@@ -105,9 +113,15 @@ def update_profile(
     db: Session = Depends(get_db),
 ) -> BusinessProfileOut:
     profile = _owned_profile(db, ctx, profile_id)
+    changed: list[str] = []
     for field, value in body.model_dump(exclude_unset=True).items():
-        if value is not None or field not in ("company_name", "products", "services", "target_markets", "differentiators"):
+        if value is None and field in ("company_name", "products", "services", "target_markets", "differentiators"):
+            continue
+        if getattr(profile, field) != value:
             setattr(profile, field, value)
+            changed.append(field)
+    if changed:
+        _mark_user_fields(profile, changed)
     db.commit()
     return _profile_out(profile)
 
@@ -120,6 +134,32 @@ def confirm_profile(
 ) -> BusinessProfileOut:
     profile = _owned_profile(db, ctx, profile_id)
     profile.status = BusinessProfileStatus.CONFIRMED
+    profile.extracted_data = {**(profile.extracted_data or {}), "confirmed_at": datetime.now(timezone.utc).isoformat()}
+    db.commit()
+    return _profile_out(profile)
+
+
+def _mark_user_fields(profile: BusinessProfile, fields: list[str]) -> None:
+    """Remember what the user wrote, so a later analysis proposes changes instead of overwriting it."""
+    extra = dict(profile.extracted_data or {})
+    extra["user_fields"] = sorted(set(extra.get("user_fields") or []) | set(fields))
+    extra["field_status"] = {**(extra.get("field_status") or {}), **dict.fromkeys(fields, "edited_by_you")}
+    for key in ("field_quotes", "suggestions"):
+        extra[key] = {k: v for k, v in (extra.get(key) or {}).items() if k not in fields}
+    profile.extracted_data = extra
+
+
+@router.delete("/business/profile/{profile_id}/suggestions/{field}", response_model=BusinessProfileOut)
+def dismiss_suggestion(
+    profile_id: uuid.UUID,
+    field: str,
+    ctx: AuthContext = Depends(require(MANAGE_INTELLIGENCE)),
+    db: Session = Depends(get_db),
+) -> BusinessProfileOut:
+    profile = _owned_profile(db, ctx, profile_id)
+    extra = dict(profile.extracted_data or {})
+    extra["suggestions"] = {k: v for k, v in (extra.get("suggestions") or {}).items() if k != field}
+    profile.extracted_data = extra
     db.commit()
     return _profile_out(profile)
 

@@ -1,0 +1,19 @@
+# Build context is the repository root. Keep secrets and host-built artefacts out of images.
+.git
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+secrets/
+**/*.db
+**/*.sqlite*
+**/.venv
+**/__pycache__
+**/*.py[cod]
+**/node_modules
+**/.next
+**/*.tsbuildinfo
+**/.pytest_cache
+**/.ruff_cache
+docs/

@@ -50,16 +50,16 @@ class Settings(BaseSettings):
     auth_debug_return_reset_token: bool = False
 
     # Database
-    database_url: str = "postgresql+psycopg://prospectos:prospectos@localhost:5434/prospectos"
+    database_url: str = "postgresql+psycopg://prospectos:prospectos@127.0.0.1:5434/prospectos"
     database_pool_size: int = 10
     database_max_overflow: int = 20
     database_echo: bool = False
     database_statement_timeout_ms: int = 30000
 
     # Redis / Celery
-    redis_url: str = "redis://localhost:6380/0"
-    celery_broker_url: str = "redis://localhost:6380/1"
-    celery_result_backend: str = "redis://localhost:6380/2"
+    redis_url: str = "redis://127.0.0.1:6380/0"
+    celery_broker_url: str = "redis://127.0.0.1:6380/1"
+    celery_result_backend: str = "redis://127.0.0.1:6380/2"
     celery_task_always_eager: bool = False
     celery_task_time_limit: int = 900
     celery_task_soft_time_limit: int = 840
@@ -97,12 +97,24 @@ class Settings(BaseSettings):
     ai_model_rerank: str = "nvidia/llama-3.2-nv-rerankqa-1b-v2"
     ai_model_capabilities_json: str = "{}"
     ai_model_pricing_json: str = "{}"
+    # Extra JSON fields sent with every chat request, e.g. {"chat_template_kwargs": {"enable_thinking": false}}.
+    ai_chat_extra_body_json: str = "{}"
 
     # Website fetching / SSRF
     website_fetch_timeout: int = 20
     website_fetch_max_bytes: int = 2 * 1024 * 1024
     website_fetch_max_redirects: int = 3
     allow_private_network_fetch: bool = False
+    respect_robots_txt: bool = True
+    robots_cache_seconds: int = 3600
+    fetch_user_agent: str = "ProspectOSBot/0.1 (+https://prospect.rayneops.dev)"
+    # Knowledge directory limits, per workspace.
+    knowledge_max_items: int = 50
+    # Beta gate and spend caps. New accounts wait for approval before costly research or AI actions.
+    beta_require_approval: bool = True
+    quota_account_runs_per_day: int = 15
+    quota_global_runs_per_day: int = 150
+    knowledge_max_chars: int = 100_000
 
     # Data providers
     data_provider_timeout: int = 30
@@ -157,6 +169,14 @@ class Settings(BaseSettings):
     def model_capability_overrides(self) -> dict[str, Any]:
         try:
             parsed = json.loads(self.ai_model_capabilities_json or "{}")
+            return parsed if isinstance(parsed, dict) else {}
+        except json.JSONDecodeError:
+            return {}
+
+    @property
+    def chat_extra_body(self) -> dict[str, Any]:
+        try:
+            parsed = json.loads(self.ai_chat_extra_body_json or "{}")
             return parsed if isinstance(parsed, dict) else {}
         except json.JSONDecodeError:
             return {}

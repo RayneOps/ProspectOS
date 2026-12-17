@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 from logging.config import fileConfig
 
 from alembic import context
@@ -17,9 +16,8 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
-config.set_main_option("sqlalchemy.url", settings.database_url)
-
-logger = context.get_logger("alembic.env")
+# configparser treats "%" as interpolation, so a URL-encoded password must be escaped.
+config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 
 
 def run_migrations_offline() -> None:
@@ -43,9 +41,7 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-        context.configure(
-            connection=connection, target_metadata=target_metadata
-        )
+        context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
 
         with context.begin_transaction():
             context.run_migrations()

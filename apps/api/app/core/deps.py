@@ -14,6 +14,7 @@ from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models.enums import AccountStatus, MembershipStatus
 from app.models.identity import Account, Membership, User, UserSession, Workspace
+from app.services.access import accessible_workspaces
 
 
 @dataclass
@@ -82,26 +83,24 @@ def get_auth_context(
     if account is None or account.status != AccountStatus.ACTIVE:
         raise ForbiddenError("Account is not active", code="account_inactive")
 
+    role = membership.role
+    role_key_value = role.key.value if hasattr(role.key, "value") else str(role.key)
+    # Owners and Admins reach every workspace in the account; Members and Viewers only those assigned to them.
+    # The answer is the same for "missing", "someone else's" and "not assigned to you", so ids cannot be probed.
+    allowed = accessible_workspaces(db, account_id=account.id, user_id=user.id, role_key=role_key_value)
     if x_workspace_id:
         try:
             wanted = uuid.UUID(x_workspace_id)
         except ValueError as exc:
             raise WorkspaceForbiddenError("Invalid workspace") from exc
-        workspace = db.get(Workspace, wanted)
-        if workspace is None or workspace.account_id != account.id:
-            # Same answer for "missing" and "belongs to someone else", so ids cannot be probed.
+        workspace = next((w for w in allowed if w.id == wanted), None)
+        if workspace is None:
             raise WorkspaceForbiddenError("You do not have access to this workspace")
     else:
-        workspace = (
-            db.query(Workspace)
-            .filter(Workspace.account_id == account.id)
-            .order_by(Workspace.is_default.desc(), Workspace.created_at.asc())
-            .first()
-        )
-        if workspace is None:
-            raise WorkspaceForbiddenError("This account has no workspace")
+        if not allowed:
+            raise WorkspaceForbiddenError("You have not been given access to a workspace yet. Ask an admin.")
+        workspace = allowed[0]
 
-    role = membership.role
     return AuthContext(
         user=user,
         session_id=session_id,

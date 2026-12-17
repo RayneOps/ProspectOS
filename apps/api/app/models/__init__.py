@@ -34,6 +34,8 @@ __all__ = [
     "IcpDefinition",
     "IcpVersion",
     "MarketSegment",
+    "KnowledgeItem",
+    "WorkspaceMember",
     "BuyingSignal",
     "Company",
     "Contact",

@@ -16,6 +16,7 @@ from app.models.intelligence import Competitor, MarketSegment, ResearchRun
 from app.schemas.business import ResearchRunOut
 from app.schemas.market import CompetitorCreate, CompetitorCreated, CompetitorOut, SegmentOut, SegmentUpdate
 from app.services.jobs import dispatch
+from app.services.quota import enforce_costly_action
 from app.services.web_fetch import normalise_url
 
 router = APIRouter(prefix="/market", tags=["market"])
@@ -38,6 +39,7 @@ def add_competitor(
     url = normalise_url(body.website_url)
     if _scope(db.query(Competitor), Competitor, ctx).filter(Competitor.website_url == url).first():
         raise ConflictError("This competitor is already added", code="competitor_exists")
+    enforce_costly_action(db, ctx)
     competitor = Competitor(account_id=ctx.account.id, workspace_id=ctx.workspace.id,
                             name=(body.name or urlsplit(url).hostname or url).strip(), website_url=url)
     db.add(competitor)
@@ -71,6 +73,7 @@ def list_segments(ctx: AuthContext = Depends(get_auth_context), db: Session = De
 def generate_segments(
     background: BackgroundTasks, ctx: AuthContext = Depends(require(MANAGE_INTELLIGENCE)), db: Session = Depends(get_db),
 ) -> ResearchRunOut:
+    enforce_costly_action(db, ctx)
     run = ResearchRun(account_id=ctx.account.id, workspace_id=ctx.workspace.id, research_type=ResearchType.SEGMENTATION,
                       status=RunStatus.QUEUED, query="segment proposal", input={}, created_by_user_id=ctx.user.id)
     db.add(run)

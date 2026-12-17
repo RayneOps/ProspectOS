@@ -51,6 +51,8 @@ class Account(UUIDMixin, TimestampMixin, Base):
         enum_column(AccountStatus, 24), default=AccountStatus.ACTIVE, nullable=False
     )
     plan: Mapped[str] = mapped_column(String(40), default="individual", nullable=False)
+    # pending | approved | suspended. Costly research and AI actions need "approved".
+    beta_status: Mapped[str] = mapped_column(String(16), default="pending", server_default="pending", nullable=False)
 
     memberships: Mapped[list[Membership]] = relationship(back_populates="account")
     workspaces: Mapped[list[Workspace]] = relationship(back_populates="account")
@@ -195,3 +197,17 @@ class Invitation(UUIDMixin, TimestampMixin, Base):
     invited_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
+
+
+class WorkspaceMember(UUIDMixin, TimestampMixin, Base):
+    """Which workspaces a Member or Viewer may enter. Owners and Admins reach every workspace in their account."""
+
+    __tablename__ = "workspace_members"
+    __table_args__ = (UniqueConstraint("workspace_id", "user_id", name="uq_workspace_members_ws_user"),)
+
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False, index=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)

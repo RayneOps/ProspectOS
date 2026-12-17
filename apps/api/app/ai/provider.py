@@ -8,7 +8,7 @@ import httpx
 from app.core.config import settings
 from app.core.errors import ProviderError, ProviderNotConfiguredError
 
-logger = logging.generate_logger("prospectos.ai") if hasattr(logging, "generate_logger") else logging.getLogger("prospectos.ai")
+logger = logging.getLogger("prospectos.ai")
 
 
 class NVIDIAProvider:
@@ -48,6 +48,7 @@ class NVIDIAProvider:
             "Content-Type": "application/json",
         }
         payload: dict[str, Any] = {
+            **settings.chat_extra_body,
             "model": model,
             "messages": messages,
             "temperature": temperature,
@@ -61,18 +62,17 @@ class NVIDIAProvider:
             with httpx.Client(timeout=settings.ai_request_timeout) as client:
                 resp = client.post(url, json=payload, headers=headers)
                 if resp.status_code != 200:
+                    # The provider's body can repeat the prompt, so it is neither returned nor logged.
+                    logger.warning("NVIDIA chat API returned status %s for model %s", resp.status_code, model)
                     raise ProviderError(
-                        f"NVIDIA chat API returned status {resp.status_code}: {resp.text}",
+                        f"The AI provider returned status {resp.status_code}",
                         code="nvidia_chat_error",
-                        details={"status_code": resp.status_code, "response": resp.text},
+                        details={"status_code": resp.status_code},
                     )
                 return resp.json()
         except httpx.HTTPError as exc:
-            raise ProviderError(
-                f"NVIDIA chat request failed: {exc}",
-                code="nvidia_http_error",
-                details={"error": str(exc)},
-            ) from exc
+            logger.warning("NVIDIA chat request failed: %s", type(exc).__name__)
+            raise ProviderError("The AI provider could not be reached", code="nvidia_http_error") from exc
 
     def create_embeddings(self, texts: list[str], profile: str = "embedding") -> list[list[float]]:
         self._ensure_configured()
@@ -93,14 +93,14 @@ class NVIDIAProvider:
                 resp = client.post(url, json=payload, headers=headers)
                 if resp.status_code != 200:
                     raise ProviderError(
-                        f"NVIDIA embeddings API returned status {resp.status_code}: {resp.text}",
+                        f"The AI provider returned status {resp.status_code}",
                         code="nvidia_embedding_error",
                     )
                 data = resp.json()
                 return [item["embedding"] for item in data.get("data", [])]
         except httpx.HTTPError as exc:
             raise ProviderError(
-                f"NVIDIA embedding request failed: {exc}",
+                "The AI provider could not be reached",
                 code="nvidia_http_error",
             ) from exc
 

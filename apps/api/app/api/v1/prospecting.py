@@ -38,22 +38,31 @@ def _company(db: Session, ctx: AuthContext, company_id: uuid.UUID) -> Company:
     return row
 
 
-def _upsert_contacts(db: Session, ctx: AuthContext, company: Company, items: list[prov.NormalizedContact]) -> tuple[int, int]:
-    """Deduplicate by email within the workspace. Existing rows are left untouched."""
-    added = existing = 0
+def _upsert_contacts(db: Session, ctx: AuthContext, company: Company,
+                     items: list[prov.NormalizedContact]) -> tuple[list[Contact], int]:
+    """Deduplicate by email within the workspace and within the batch. Existing rows are left untouched."""
+    added: list[Contact] = []
+    existing = 0
+    seen: set[str] = set()
     for item in items:
         normalized = item.email.strip().lower() if item.email else None
-        if normalized and _own(db.query(Contact), Contact, ctx).filter(Contact.email_normalized == normalized).first():
+        if normalized and (
+            normalized in seen
+            or _own(db.query(Contact), Contact, ctx).filter(Contact.email_normalized == normalized).first()
+        ):
             existing += 1
             continue
-        db.add(Contact(
+        if normalized:
+            seen.add(normalized)
+        contact = Contact(
             account_id=ctx.account.id, workspace_id=ctx.workspace.id, company_id=company.id, full_name=item.full_name,
             first_name=item.first_name, last_name=item.last_name, title=item.title, seniority=item.seniority,
             department=item.department, email=item.email, email_normalized=normalized, linkedin_url=item.linkedin_url,
             phone=item.phone, source_provider=item.source_provider, source_url=item.source_url,
             data_freshness_at=_now(), raw_data=item.raw,
-        ))
-        added += 1
+        )
+        db.add(contact)
+        added.append(contact)
     db.flush()
     return added, existing
 
@@ -113,7 +122,7 @@ def discover(company_id: uuid.UUID, body: DiscoverIn, ctx: AuthContext = Depends
         contacts = prov.hunter_domain_search(company.domain_normalized)
     added, existing = _upsert_contacts(db, ctx, company, contacts)
     db.commit()
-    return DiscoverOut(provider=body.provider, contacts_added=added, contacts_existing=existing, company=CompanyOut.model_validate(company))
+    return DiscoverOut(provider=body.provider, contacts_added=len(added), contacts_existing=existing, company=CompanyOut.model_validate(company))
 
 
 @router.get("/contacts", response_model=list[ContactOut])
@@ -136,7 +145,7 @@ def add_contact(body: ContactIn, ctx: AuthContext = Depends(require(MANAGE_PROSP
     if not added:
         raise ConflictError("A contact with this email already exists", code="contact_exists")
     db.commit()
-    return _own(db.query(Contact), Contact, ctx).filter(Contact.company_id == company.id).order_by(Contact.created_at.desc()).first()
+    return added[0]
 
 
 def _lead_out(lead: Lead, contact: Contact, company: Company) -> LeadOut:

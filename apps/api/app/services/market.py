@@ -7,10 +7,11 @@ from urllib.parse import urlsplit
 
 from sqlalchemy.orm import Session
 
-from app.ai.structured import ai_configured, record_ai_usage, structured_completion
+from app.ai.structured import UNTRUSTED_RULE, ai_configured, record_ai_usage, structured_completion, untrusted
 from app.core.errors import AppError, ProviderNotConfiguredError
 from app.models.enums import ResearchType, RunStatus
 from app.models.intelligence import BusinessProfile, Competitor, MarketSegment, ResearchRun, ResearchSource
+from app.services.knowledge import knowledge_block
 from app.services.web_fetch import fetch_page
 from app.services.website_analysis import parse_page
 
@@ -48,14 +49,14 @@ _COMPETITOR_SYSTEM = (
     "List strengths only when the page claims or shows them. List weaknesses ONLY when the page itself states a "
     "limitation; otherwise return an empty list. Reply with one JSON object: "
     '{"name": str|null, "description": str|null, "positioning": str|null, "strengths": [str], "weaknesses": [str]}.'
-)
+) + UNTRUSTED_RULE
 
 _SEGMENT_SYSTEM = (
     "You propose market segments for a business, using only the business description and the competitor summaries "
     "provided. These are hypotheses for a human to review, not facts. Do not state market sizes or statistics. "
     'Reply with one JSON object: {"segments": [{"name": str, "description": str, "criteria": {"industries": [str], '
     '"company_sizes": [str], "regions": [str]}, "priority": 1-5, "rationale": str}]} with at most 6 segments.'
-)
+) + UNTRUSTED_RULE
 
 
 def run_competitor_research(db: Session, run: ResearchRun) -> None:
@@ -76,7 +77,9 @@ def run_competitor_research(db: Session, run: ResearchRun) -> None:
     competitor.source_id, competitor.research_run_id = source.id, run.id
 
     if ai_configured():
-        prompt = f"URL: {page.url}\nTitle: {page.title}\nDescription: {page.description}\nHeadings: {' | '.join(page.headings[:15])}\nText: {page.text}"
+        prompt = f"URL: {page.url}\n" + untrusted(
+            f"Title: {page.title}\nDescription: {page.description}\nHeadings: {' | '.join(page.headings[:15])}\nText: {page.text}"
+        )
         result = structured_completion(_COMPETITOR_SYSTEM, prompt, profile="research", max_tokens=1200)
         record_ai_usage(db, account_id=run.account_id, workspace_id=run.workspace_id, result=result, purpose="competitor_analysis")
         data = result.data
@@ -104,7 +107,10 @@ def run_segment_research(db: Session, run: ResearchRun) -> None:
     competitors = db.query(Competitor).filter(Competitor.workspace_id == run.workspace_id).limit(10).all()
     comp_text = "\n".join(f"- {c.name}: {c.positioning or c.description or 'no summary'}" for c in competitors) or "None provided"
     result = structured_completion(
-        _SEGMENT_SYSTEM, f"{business_context(profile)}\n\nCompetitors:\n{comp_text}", profile="reasoning", max_tokens=2000
+        _SEGMENT_SYSTEM,
+        f"{business_context(profile)}\n\nCompetitors:\n{untrusted(comp_text)}"
+        + knowledge_block(db, account_id=run.account_id, workspace_id=run.workspace_id),
+        profile="reasoning", max_tokens=2000
     )
     record_ai_usage(db, account_id=run.account_id, workspace_id=run.workspace_id, result=result, purpose="segment_proposal")
     created = 0
@@ -141,6 +147,10 @@ def execute_research(db: Session, run_id: uuid.UUID) -> None:
             run_competitor_research(db, run)
         elif run.research_type == ResearchType.SEGMENTATION:
             run_segment_research(db, run)
+        elif run.research_type == ResearchType.ICP:
+            from app.services.icp import generate_icp_for_run
+
+            generate_icp_for_run(db, run)
         else:
             raise AppError("Unsupported research type", code="unsupported")
     except AppError as exc:

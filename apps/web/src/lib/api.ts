@@ -38,10 +38,19 @@ async function parseError(res: Response): Promise<ApiError> {
   }
 }
 
+function requestRefresh(): Promise<Response> {
+  return fetch(`${API_URL}/auth/refresh`, { method: "POST", credentials: "include" });
+}
+
 export async function refreshAccessToken(): Promise<boolean> {
   refreshing ??= (async () => {
     try {
-      const res = await fetch(`${API_URL}/auth/refresh`, { method: "POST", credentials: "include" });
+      let res = await requestRefresh();
+      // Another tab renewed the session a moment ago. The browser now holds its new cookie: try once more.
+      if (res.status === 401 && (await res.clone().json().catch(() => null))?.error?.code === "refresh_in_progress") {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        res = await requestRefresh();
+      }
       if (!res.ok) return false;
       const data = await res.json();
       session.accessToken = data.access_token;
@@ -82,7 +91,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown;
 // ---- Types mirroring the API schemas -------------------------------------------------------------
 
 export type User = { id: string; email: string; full_name: string; timezone: string };
-export type Account = { id: string; name: string; slug: string; plan: string };
+export type Account = { id: string; name: string; slug: string; plan: string; beta_status: "pending" | "approved" | "suspended" };
 export type Workspace = { id: string; name: string; slug: string; is_default: boolean; timezone: string };
 export type Me = {
   user: User; account: Account; workspace: Workspace; role: string; permissions: string[];
@@ -106,6 +115,10 @@ export type BusinessProfile = {
   status: "draft" | "extracted" | "confirmed";
   is_primary: boolean;
   analysis_mode: "ai" | "metadata_only" | null;
+  field_status: Record<string, "found_on_site" | "ai_summary" | "edited_by_you">;
+  field_quotes: Record<string, string>;
+  suggestions: Record<string, { value: string | string[]; found_on_site: boolean; quote: string | null }>;
+  confirmed_at: string | null;
   updated_at: string;
 };
 export type ResearchRun = {
@@ -148,6 +161,11 @@ export type Icp = {
   current_version_number: number; current: IcpVersion | null; updated_at: string;
 };
 export type IcpDetail = Icp & { versions: IcpVersion[] };
+
+export type KnowledgeItem = {
+  id: string; kind: "note" | "file" | "url"; title: string; preview: string; char_count: number;
+  source_url: string | null; source_name: string | null; retrieved_at: string | null; created_at: string;
+};
 
 export type Member = { membership_id: string; user_id: string; email: string; full_name: string; role: string; status: string };
 export type Invite = { id: string; email: string; role: string; expires_at: string; invite_url: string | null; email_sent: boolean };

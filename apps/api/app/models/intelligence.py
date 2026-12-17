@@ -205,3 +205,21 @@ class BuyingSignal(UUIDMixin, OwnershipMixin, TimestampMixin, Base):
     strength: Mapped[int] = mapped_column(Integer, default=50, nullable=False)
     detected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     metadata_json: Mapped[dict[str, Any]] = mapped_column("metadata", JSONB, default=dict, nullable=False)
+
+
+class KnowledgeItem(UUIDMixin, OwnershipMixin, TimestampMixin, Base):
+    """Material the user supplied about their business: a note, a text file, or a public web page they pointed to."""
+
+    __tablename__ = "knowledge_items"
+    __table_args__ = (UniqueConstraint("workspace_id", "content_hash", name="uq_knowledge_items_ws_hash"),)
+
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)  # note | file | url
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_url: Mapped[str | None] = mapped_column(String(2048))
+    source_name: Mapped[str | None] = mapped_column(String(240))
+    retrieved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )

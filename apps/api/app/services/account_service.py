@@ -10,8 +10,10 @@ from app.core.errors import ConflictError, ForbiddenError, NotFoundError, Unauth
 from app.core.security import generate_url_safe_token, hash_password, hash_token, verify_password
 from app.models.enums import MembershipStatus, RoleKey
 from app.models.identity import (
+    Workspace,
     Account, EmailVerificationToken, Invitation, Membership, PasswordResetToken, Role, User, UserSession,
 )
+from app.services.access import assign
 from app.services.auth_service import _issue_session
 from app.services.mailer import send_mail
 
@@ -149,6 +151,11 @@ def accept_invitation(db: Session, *, token: str, password: str, full_name: str 
         db.add(Membership(account_id=invite.account_id, user_id=user.id, role_id=role.id, status=MembershipStatus.ACTIVE))
     else:
         membership.role_id, membership.status = role.id, MembershipStatus.ACTIVE
+    if invite.role_key in (RoleKey.MEMBER, RoleKey.VIEWER):
+        # Invitations carry no workspace, so a new Member or Viewer starts in the default workspace only.
+        default = db.query(Workspace).filter(Workspace.account_id == invite.account_id, Workspace.is_default.is_(True)).first()
+        if default is not None:
+            assign(db, account_id=invite.account_id, workspace_id=default.id, user_id=user.id)
     invite.accepted_at = _now()
     _session, access, refresh = _issue_session(db, user, ip_address=ip, user_agent=ua)
     db.commit()

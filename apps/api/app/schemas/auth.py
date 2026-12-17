@@ -33,6 +33,7 @@ class AccountResponse(BaseModel):
     name: str
     slug: str
     plan: str
+    beta_status: str = "approved"
 
 
 class WorkspaceResponse(BaseModel):
