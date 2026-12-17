@@ -26,7 +26,7 @@ from app.models.prospecting import Company
 from app.services.providers import normalise_domain
 from app.services.search_providers import require_search_provider
 from app.services.web_fetch import fetch_page
-from app.services.website_analysis import _appears, _evidence_supported, _squash, parse_page
+from app.services.website_analysis import _appears, _evidence_supported, _squash, parse_page, quote_supports
 
 _FITS = {"strong", "partial", "weak", "unclear"}
 _FIELDS = {"industry": 160, "country": 120, "city": 120, "employee_range": 80}
@@ -270,7 +270,7 @@ def read_company_site(db: Session, run: ResearchRun, *, url: str, source_provide
             if not value:
                 continue
             quote = evidence.get(field)
-            if isinstance(quote, str) and _evidence_supported(quote, corpus):
+            if isinstance(quote, str) and _evidence_supported(quote, corpus) and quote_supports(value, quote):
                 fields[field] = value
                 fields["evidence"].append({"field": field, "value": value, "quote": quote.strip()[:300], "url": page.final_url})
             else:

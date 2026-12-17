@@ -31,6 +31,7 @@ class ResearchType(StrEnum):
     ICP = "icp"
     DISCOVERY = "discovery"
     CONTACTS = "contacts"
+    OPPORTUNITY = "opportunity"
 
 
 class RunStatus(StrEnum):

@@ -94,15 +94,41 @@ _SYSTEM = (
 ) + UNTRUSTED_RULE
 
 
+def _loose(text: str) -> str:
+    """Words only: lower case, accents folded, punctuation and symbols (curly quotes, dashes, trademark signs) ignored."""
+    import unicodedata
+
+    folded = unicodedata.normalize("NFKD", re.sub("[\u2122\u00ae\u00a9]", " ", text)).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]+", " ", folded.lower()).strip()
+
+
 def _evidence_supported(evidence: str | None, corpus: str) -> bool:
+    """A quote counts when its words appear, in order and unchanged, in the page text."""
     if not evidence:
         return False
-    needle = re.sub(r"\s+", " ", evidence).strip().lower()
-    return len(needle) >= 12 and needle in corpus
+    needle = _loose(evidence)
+    return len(needle) >= 12 and f" {needle} " in f" {_loose(corpus)} "
 
 
 def _squash(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def quote_supports(value: str, quote: str | None) -> bool:
+    """Whether a quote actually says the value: the whole value, or at least half of its significant words, appears in it.
+
+    A quote that merely exists on the page proves nothing about a country or an industry it does not mention.
+    """
+    q, v = _squash(quote or ""), _squash(value or "")
+    if not q or not v:
+        return False
+    if v in q:
+        return True
+    words = [w for w in re.findall(r"[a-z0-9]+", v) if len(w) >= 3 and w not in {"and", "the", "for", "inc", "ltd", "llc"}]
+    if not words:
+        return False
+    present = sum(1 for w in words if re.search(rf"(?<!\w){re.escape(w)}", q))
+    return present * 2 >= len(words)
 
 
 def _appears(value: str, corpus: str) -> bool:

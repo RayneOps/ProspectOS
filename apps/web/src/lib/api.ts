@@ -233,3 +233,26 @@ export type Person = {
 };
 export type PeoplePage = { items: Person[]; total: number; page: number; page_size: number };
 export type CsvPreview = { headers: string[]; suggested_mapping: Record<string, string>; row_count: number; sample: Record<string, string>[]; fields: string[] };
+
+export type Likelihood = "high" | "moderate" | "possible" | "low" | "cannot_assess";
+export type OpportunitySummary = {
+  id: string; company_id: string; company_name: string; icp_id: string | null; icp_name: string | null; company_fit: string; contact_fit: string | null;
+  likelihood: Likelihood; data_confidence: "high" | "medium" | "low"; decision: "open" | "accepted" | "rejected" | "research_more"; assessed_at: string; next_action: string | null;
+};
+export type OpportunityPage = { items: OpportunitySummary[]; total: number; page: number; page_size: number };
+export type Quote = { statement: string; quote: string | null; url: string | null };
+export type OpportunityReport = {
+  company_fit: { label: string; criteria: { criterion: string; icp: string[]; company_value: string | null; status: "match" | "mismatch" | "unknown"; note: string; source: string }[]; exclusions_hit: string[] };
+  contact_fit: { label: string; best: { contact_id: string; name: string; title: string | null; relevance: string; reason: string | null; email: string | null; email_state: string } | null; others: { name: string; title: string | null; relevance: string }[]; gap: boolean; note: string | null };
+  need_evidence: (Quote & { pain_point: string | null })[];
+  hypotheses: string[];
+  buying_signals: (Quote & { type: string; date: string | null; recent: boolean; origin: string })[];
+  likelihood: { category: Likelihood; explanation: string; drivers: string[]; counter_indicators: string[] };
+  data_confidence: { label: string; reasons: string[] };
+  sources: { url: string; title: string | null; retrieved_at: string }[];
+  unknowns: string[]; risks: string[]; offer_angle: string | null; recommended_channel: string; next_action: string;
+  evidence_gathering: { mode: string; pages_blocked: number; pages_failed: number; rejected: number };
+  icp: { id: string; name: string; version: number; status: string };
+  last_researched_at: string;
+};
+export type OpportunityDetail = OpportunitySummary & { report: OpportunityReport; decision_reason: string | null; decided_at: string | null; icp_version_number: number; policy_version: string };

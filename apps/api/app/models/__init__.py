@@ -4,6 +4,7 @@ from .enums import *
 from .identity import *
 from .intelligence import *
 from .discovery import *
+from .opportunity import *
 from .prospecting import *
 from .outreach import *
 from .pipeline import *
@@ -39,6 +40,7 @@ __all__ = [
     "WorkspaceMember",
     "SavedSearch",
     "CompanyCandidate",
+    "OpportunityReport",
     "BuyingSignal",
     "Company",
     "Contact",

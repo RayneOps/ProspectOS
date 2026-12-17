@@ -31,7 +31,7 @@ def ai(monkeypatch):
     state = {"data": {
         "is_company": True, "company_name": "Acme Clinics", "description": "Runs clinics.", "industry": "Healthcare",
         "country": "Nigeria", "city": "Lagos", "employee_range": "500-1000",
-        "field_evidence": {"industry": "private clinics", "country": "Lagos, Nigeria since 2012",
+        "field_evidence": {"industry": "Private healthcare", "country": "Lagos, Nigeria since 2012",
                            "city": None, "employee_range": "we employ 700 people"},
         "fit": "strong", "fit_reasons": [{"statement": "Runs clinics", "evidence": "runs private clinics across Lagos"}]}}
     monkeypatch.setattr(settings, "nvidia_api_key", "stub")
@@ -90,6 +90,15 @@ def test_websites_are_read_and_only_quoted_facts_are_kept(register, monkeypatch,
     assert c["city"] is None and c["unverified"]["city"] == "Lagos"  # no quote given
     assert {e["field"] for e in c["evidence"]} >= {"industry", "country"}
     assert "blocked by robots.txt" in run["summary"] and "could not be read" in run["summary"]
+
+
+def test_a_quote_that_does_not_say_the_value_is_not_evidence(register, monkeypatch, ai):
+    actor = register()
+    monkeypatch.setattr(discovery, "fetch_page", _fake_fetch({"acme.example": PAGE}))
+    ai["data"] = {**ai["data"], "country": "Brazil", "field_evidence": {**ai["data"]["field_evidence"], "country": "Acme Clinics runs private clinics"}}
+    _wait_run(actor, actor.post("/discovery/candidates/from-urls", json={"urls": ["https://acme.example/"]}).json())
+    c = actor.get("/discovery/candidates").json()["items"][0]
+    assert c["country"] is None and c["unverified"]["country"] == "Brazil"  # the quote is on the page but never mentions Brazil
 
 
 def test_fit_claim_without_a_quote_is_downgraded_and_non_companies_are_dropped(register, monkeypatch, ai):

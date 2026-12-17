@@ -101,6 +101,7 @@ def create_app() -> FastAPI:
     from app.api.v1.icps import router as icps_router
     from app.api.v1.knowledge import router as knowledge_router
     from app.api.v1.usage import router as usage_router
+    from app.api.v1.opportunities import router as opportunities_router
     from app.api.v1.people import router as people_router
     from app.api.v1.discovery import router as discovery_router
     from app.api.v1.market import router as market_router
@@ -117,6 +118,7 @@ def create_app() -> FastAPI:
     app.include_router(icps_router, prefix=settings.api_v1_prefix)
     app.include_router(knowledge_router, prefix=settings.api_v1_prefix)
     app.include_router(usage_router, prefix=settings.api_v1_prefix)
+    app.include_router(opportunities_router, prefix=settings.api_v1_prefix)
     app.include_router(people_router, prefix=settings.api_v1_prefix)
     app.include_router(discovery_router, prefix=settings.api_v1_prefix)
     app.include_router(prospecting_router, prefix=settings.api_v1_prefix)

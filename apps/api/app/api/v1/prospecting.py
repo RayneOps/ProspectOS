@@ -92,7 +92,7 @@ def add_company(body: CompanyIn, ctx: AuthContext = Depends(require(MANAGE_PROSP
     company = Company(
         account_id=ctx.account.id, workspace_id=ctx.workspace.id, name=(body.name or domain or "").strip(),
         domain_normalized=domain, website_url=f"https://{domain}" if domain else None, description=body.description,
-        country=body.country, source_provider=body.source_provider, source_ref=body.source_ref,
+        country=body.country, industry=body.industry, employee_range=body.employee_range, source_provider=body.source_provider, source_ref=body.source_ref,
         source_url=body.source_url, data_freshness_at=_now(),
     )
     db.add(company)

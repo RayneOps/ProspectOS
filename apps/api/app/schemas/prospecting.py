@@ -12,6 +12,8 @@ class CompanyIn(BaseModel):
     domain: str | None = Field(default=None, max_length=255)
     description: str | None = Field(default=None, max_length=4000)
     country: str | None = Field(default=None, max_length=120)
+    industry: str | None = Field(default=None, max_length=160)
+    employee_range: str | None = Field(default=None, max_length=80)
     source_provider: str = Field(default="manual", pattern="^(manual|website_public|companies_house)$")
     source_ref: str | None = Field(default=None, max_length=255)
     source_url: str | None = Field(default=None, max_length=2048)
