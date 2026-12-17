@@ -14,6 +14,7 @@ from app.core.deps import AuthContext
 from app.core.errors import ConflictError, NotFoundError, ValidationAppError
 from app.models.intelligence import KnowledgeItem
 from app.schemas.knowledge import KnowledgeCreate, KnowledgeDetail, KnowledgeOut, KnowledgeUpdate
+from app.services.quota import ensure_beta_approved
 from app.services.web_fetch import fetch_page, normalise_url
 from app.services.website_analysis import parse_page
 
@@ -66,6 +67,7 @@ def create_item(db: Session, ctx: AuthContext, body: KnowledgeCreate) -> Knowled
     source_url = source_name = None
     retrieved_at = None
     if body.kind == "url":
+        ensure_beta_approved(ctx)  # reading the web is a gated action
         url = normalise_url(body.url or "")
         page = fetch_page(url)  # SSRF-checked and robots.txt-aware
         parsed = parse_page(page.final_url, page.text, max_chars=settings.knowledge_max_chars)

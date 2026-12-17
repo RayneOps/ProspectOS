@@ -13,6 +13,7 @@ from app.models.enums import IcpStatus, ResearchType, RunStatus
 from app.models.intelligence import IcpDefinition, IcpVersion, ResearchRun
 from app.schemas.business import ResearchRunOut
 from app.services.jobs import dispatch
+from app.services.quota import enforce_costly_action
 from app.schemas.market import (
     IcpCreate, IcpDetail, IcpGenerate, IcpOut, IcpStatusUpdate, IcpVersionCreate, IcpVersionOut,
 )
@@ -49,6 +50,7 @@ def generate(body: IcpGenerate, background: BackgroundTasks,
              ctx: AuthContext = Depends(require(MANAGE_INTELLIGENCE)), db: Session = Depends(get_db)) -> ResearchRunOut:
     """Queue an ICP draft. It takes a minute or two, so the caller polls the run and then lists ICPs."""
     svc.ensure_can_generate(db, ctx)
+    enforce_costly_action(db, ctx)
     run = ResearchRun(account_id=ctx.account.id, workspace_id=ctx.workspace.id, research_type=ResearchType.ICP,
                       status=RunStatus.QUEUED, query="icp draft", input={"name": body.name},
                       created_by_user_id=ctx.user.id)

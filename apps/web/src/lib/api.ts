@@ -91,7 +91,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown;
 // ---- Types mirroring the API schemas -------------------------------------------------------------
 
 export type User = { id: string; email: string; full_name: string; timezone: string };
-export type Account = { id: string; name: string; slug: string; plan: string };
+export type Account = { id: string; name: string; slug: string; plan: string; beta_status: "pending" | "approved" | "suspended" };
 export type Workspace = { id: string; name: string; slug: string; is_default: boolean; timezone: string };
 export type Me = {
   user: User; account: Account; workspace: Workspace; role: string; permissions: string[];

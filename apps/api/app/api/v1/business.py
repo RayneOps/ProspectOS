@@ -23,6 +23,7 @@ from app.schemas.business import (
     ResearchRunOut,
 )
 from app.services.jobs import dispatch
+from app.services.quota import enforce_costly_action
 from app.services.web_fetch import normalise_url
 
 router = APIRouter(tags=["business"])
@@ -92,6 +93,7 @@ def analyze_website(
         if body.company_name:
             profile.company_name = body.company_name.strip()
     db.flush()
+    enforce_costly_action(db, ctx)
     run = ResearchRun(
         account_id=ctx.account.id, workspace_id=ctx.workspace.id, research_type=ResearchType.WEBSITE,
         status=RunStatus.QUEUED, query=url, input={"business_profile_id": str(profile.id), "url": url},

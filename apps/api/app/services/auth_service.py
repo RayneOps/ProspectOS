@@ -89,7 +89,8 @@ def register_user(
     if db.query(Account).filter(Account.slug == slug).first():
         slug = f"{slug[:90]}-{uuid.uuid4().hex[:4]}"
 
-    account = Account(name=company_name.strip(), slug=slug, owner_user_id=user.id, status=AccountStatus.ACTIVE, plan="team")
+    account = Account(name=company_name.strip(), slug=slug, owner_user_id=user.id, status=AccountStatus.ACTIVE, plan="team",
+                      beta_status="pending" if settings.beta_require_approval else "approved")
     db.add(account)
     db.flush()
 

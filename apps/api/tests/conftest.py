@@ -24,6 +24,7 @@ os.environ.update(
     SECRET_KEY="test-only-secret-key-that-is-long-enough-for-hs256",
     AI_EXECUTION_MODE="inline",
     RATE_LIMIT_ENABLED="false",
+    BETA_REQUIRE_APPROVAL="false",  # tests of the gate switch it on explicitly
     ALLOW_PRIVATE_NETWORK_FETCH="false",
     NVIDIA_API_KEY="",
     HUNTER_API_KEY="",

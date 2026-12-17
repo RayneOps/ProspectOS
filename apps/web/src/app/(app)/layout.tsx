@@ -94,6 +94,15 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </Alert>
           </div>
         )}
+        {me.account.beta_status !== "approved" && (
+          <div className="mx-auto max-w-5xl px-6 pt-6">
+            <Alert tone="warn">
+              {me.account.beta_status === "suspended"
+                ? "Research and AI actions are switched off for this account. Contact RayneOps if you think this is a mistake."
+                : "Your account is waiting for beta approval. You can fill in your profile and add notes now; research and AI actions switch on once you are approved."}
+            </Alert>
+          </div>
+        )}
         <main id="main" className="mx-auto max-w-5xl px-6 py-8">{children}</main>
       </div>
     </div>

@@ -110,6 +110,10 @@ class Settings(BaseSettings):
     fetch_user_agent: str = "ProspectOSBot/0.1 (+https://prospect.rayneops.dev)"
     # Knowledge directory limits, per workspace.
     knowledge_max_items: int = 50
+    # Beta gate and spend caps. New accounts wait for approval before costly research or AI actions.
+    beta_require_approval: bool = True
+    quota_account_runs_per_day: int = 15
+    quota_global_runs_per_day: int = 150
     knowledge_max_chars: int = 100_000
 
     # Data providers
