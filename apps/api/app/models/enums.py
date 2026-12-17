@@ -32,6 +32,8 @@ class ResearchType(StrEnum):
     DISCOVERY = "discovery"
     CONTACTS = "contacts"
     OPPORTUNITY = "opportunity"
+    ASSISTANT = "assistant"
+    OUTREACH = "outreach"
 
 
 class RunStatus(StrEnum):

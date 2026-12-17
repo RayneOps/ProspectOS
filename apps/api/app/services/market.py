@@ -135,6 +135,13 @@ def run_segment_research(db: Session, run: ResearchRun) -> None:
     db.commit()
 
 
+def _fail_task(db: Session, run: ResearchRun, message: str) -> None:
+    if run.research_type == ResearchType.ASSISTANT:
+        from app.services.assistant import mark_failed
+
+        mark_failed(db, run, message)
+
+
 def execute_research(db: Session, run_id: uuid.UUID) -> None:
     """Run a queued competitor or segmentation run. A run that is not QUEUED is left alone (idempotent)."""
     run = db.get(ResearchRun, run_id)
@@ -147,6 +154,14 @@ def execute_research(db: Session, run_id: uuid.UUID) -> None:
             run_competitor_research(db, run)
         elif run.research_type == ResearchType.SEGMENTATION:
             run_segment_research(db, run)
+        elif run.research_type == ResearchType.ASSISTANT:
+            from app.services.assistant import run_task
+
+            run_task(db, run)
+        elif run.research_type == ResearchType.OUTREACH:
+            from app.services.outreach import run_draft
+
+            run_draft(db, run)
         elif run.research_type == ResearchType.OPPORTUNITY:
             from app.services.opportunity import run_assessment
 
@@ -170,9 +185,11 @@ def execute_research(db: Session, run_id: uuid.UUID) -> None:
         run = db.get(ResearchRun, run_id)
         run.status, run.error, run.completed_at = RunStatus.FAILED, exc.message, _now()
         db.commit()
+        _fail_task(db, run, exc.message)
     except Exception:
         db.rollback()
         run = db.get(ResearchRun, run_id)
         run.status, run.error, run.completed_at = RunStatus.FAILED, "Research failed unexpectedly", _now()
         db.commit()
+        _fail_task(db, run, "The request failed unexpectedly.")
         raise

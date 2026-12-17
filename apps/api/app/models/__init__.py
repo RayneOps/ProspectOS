@@ -5,6 +5,7 @@ from .identity import *
 from .intelligence import *
 from .discovery import *
 from .opportunity import *
+from .assistant import *
 from .prospecting import *
 from .outreach import *
 from .pipeline import *
@@ -41,6 +42,8 @@ __all__ = [
     "SavedSearch",
     "CompanyCandidate",
     "OpportunityReport",
+    "AssistantTask",
+    "OutreachDraft",
     "BuyingSignal",
     "Company",
     "Contact",

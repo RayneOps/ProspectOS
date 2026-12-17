@@ -256,3 +256,19 @@ export type OpportunityReport = {
   last_researched_at: string;
 };
 export type OpportunityDetail = OpportunitySummary & { report: OpportunityReport; decision_reason: string | null; decided_at: string | null; icp_version_number: number; policy_version: string };
+
+export type DraftBasis = { kind: string; statement: string; evidence: string | null; url: string | null; date: string | null; why: string | null };
+export type OutreachDraft = {
+  id: string; company_id: string; company_name: string; contact_id: string | null; contact_name: string | null; contact_title: string | null;
+  channel: "email" | "linkedin" | "whatsapp"; subject: string | null; body: string; basis: DraftBasis[]; warnings: string[];
+  versions: { subject: string | null; body: string; saved_at: string }[]; edited: boolean; status: "draft" | "approved" | "rejected";
+  status_reason: string | null; created_at: string; decided_at: string | null; opportunity_id: string | null;
+};
+export type DraftPage = { items: OutreachDraft[]; total: number; page: number; page_size: number };
+export type AssistantAction = { action: "draft_outreach" | "assess_company" | "find_people"; company_id: string; contact_id?: string; icp_id?: string; channel?: string; reason: string; status: "proposed" | "approved" | "dismissed"; run_id?: string };
+export type AssistantTask = {
+  id: string; request: string; status: "queued" | "running" | "succeeded" | "failed" | "needs_input" | "cancelled"; intent: string | null;
+  steps: { step: string; detail: string; at: string }[]; error: string | null; parent_task_id: string | null; created_at: string; completed_at: string | null;
+  result: { answer?: string; citations?: { kind: string; id: string }[]; proposed_actions?: AssistantAction[]; clarifying_question?: string | null; data_gaps?: string[]; dropped_unverifiable_items?: number; limits?: string };
+};
+export type AssistantPage = { items: AssistantTask[]; total: number; page: number; page_size: number };
