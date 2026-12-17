@@ -72,6 +72,9 @@ def export_workspace(ctx: AuthContext = Depends(require(MANAGE_SETTINGS)), db: S
         "do_not_contact": rows(Suppression),
         "note": "Provider response bodies and secrets are not included.",
     }
+    from app.services.audit import audit
+    audit(db, ctx, "workspace.export", "workspace", ctx.workspace.id)
+    db.commit()
     log.info("workspace export", extra={"workspace_id": str(ctx.workspace.id), "user_id": str(ctx.user.id)})
     return Response(content=json.dumps(data, default=str, indent=1), media_type="application/json",
                     headers={"Content-Disposition": f'attachment; filename="prospectos-{ctx.workspace.slug}.json"'})

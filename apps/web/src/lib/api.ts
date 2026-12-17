@@ -229,7 +229,7 @@ export type Person = {
   association: { quote: string | null; url: string | null; retrieved_at: string; note?: string }[];
   conflicts: { field: string; existing: string | null; incoming: string | null; source: string; url: string | null; seen_at: string }[];
   role_relevance: "strong" | "partial" | "weak" | "unclear" | null; role_relevance_reason: string | null;
-  suppressed: boolean; suppression_reason: string | null;
+  suppressed: boolean; suppression_reason: string | null; notes: string | null; tags: string[];
 };
 export type PeoplePage = { items: Person[]; total: number; page: number; page_size: number };
 export type CsvPreview = { headers: string[]; suggested_mapping: Record<string, string>; row_count: number; sample: Record<string, string>[]; fields: string[] };
@@ -285,4 +285,22 @@ export type WorkspaceReport = {
   workspace: { id: string; name: string }; generated_at: string;
   records: { companies: number; people: number; assessments: number; drafts: number; drafts_approved: number };
   pipeline: Record<PipelineStatus, number>; note: string;
+};
+
+export async function downloadFile(path: string, filename: string, type = "text/csv"): Promise<void> {
+  const text = await apiText(path);
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a"); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
+}
+export type Template = { id: string; name: string; channel: "email" | "linkedin" | "whatsapp"; guidance: string };
+export type Approval = {
+  id: string; target_type: "draft" | "opportunity"; target_id: string; title: string; message: string | null;
+  status: "pending" | "approved" | "changes_requested" | "withdrawn"; response: string | null; requested_by: string | null; reviewer: string | null;
+  created_at: string; decided_at: string | null;
+};
+export type ActivityItem = { at: string; who: string | null; kind: string; summary: string };
+export type CompareRow = {
+  company_id: string; company: string; country: string | null; industry: string | null; assessed: boolean; assessed_at: string | null; company_fit: string | null;
+  contact_fit: string | null; likelihood: string | null; data_confidence: string | null; decision: string | null; need_evidence: number; dated_signals: number;
+  unknowns: number; risks: number; top_need: string | null; next_action: string | null; pipeline_status: string | null; people: number;
 };

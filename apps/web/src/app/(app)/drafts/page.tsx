@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { Alert, Button, Card, Spinner } from "@/components/ui";
-import { api, ApiError, type Company, type DraftPage, type OutreachDraft, type PeoplePage, type ResearchRun } from "@/lib/api";
+import { api, ApiError, type Company, type DraftPage, type OutreachDraft, type PeoplePage, type ResearchRun, type Template } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 const STATUS: Record<string, string> = { draft: "In review", approved: "Approved", rejected: "Rejected" };
@@ -15,7 +15,9 @@ export default function DraftsPage() {
   const [data, setData] = useState<DraftPage | null>(null);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [people, setPeople] = useState<PeoplePage["items"]>([]);
-  const [form, setForm] = useState({ company: "", person: "", channel: "email", tone: "professional", instruction: "" });
+  const [form, setForm] = useState({ company: "", person: "", channel: "email", tone: "professional", instruction: "", template: "" });
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [newT, setNewT] = useState({ name: "", guidance: "" });
   const [open, setOpen] = useState<OutreachDraft | null>(null);
   const [edit, setEdit] = useState({ subject: "", body: "" });
   const [filter, setFilter] = useState("");
@@ -30,7 +32,8 @@ export default function DraftsPage() {
     setData(await api<DraftPage>(`/outreach/drafts?${q}`));
   }, [filter]);
   useEffect(() => { load().catch(() => setError("Could not load drafts.")); }, [load]);
-  useEffect(() => { api<Company[]>("/prospecting/companies").then(setCompanies).catch(() => undefined); }, []);
+  const loadTemplates = useCallback(() => api<Template[]>("/outreach/templates").then(setTemplates).catch(() => undefined), []);
+  useEffect(() => { api<Company[]>("/prospecting/companies").then(setCompanies).catch(() => undefined); loadTemplates(); }, [loadTemplates]);
   useEffect(() => {
     setPeople([]);
     if (form.company) api<PeoplePage>(`/people?company_id=${form.company}&page_size=100`).then((p) => setPeople(p.items.filter((x) => !x.suppressed))).catch(() => undefined);
@@ -42,7 +45,7 @@ export default function DraftsPage() {
   async function create() {
     setBusy(true); setWorking(true); setError(null); setNotice(null);
     try {
-      let r = await api<ResearchRun>("/outreach/drafts", { method: "POST", json: { company_id: form.company, contact_id: form.person || null, channel: form.channel, tone: form.tone, instruction: form.instruction.trim() || null } });
+      let r = await api<ResearchRun>("/outreach/drafts", { method: "POST", json: { company_id: form.company, contact_id: form.person || null, channel: form.channel, tone: form.tone, instruction: form.instruction.trim() || null, template_id: form.template || null } });
       while (r.status === "queued" || r.status === "running") { await new Promise((res) => setTimeout(res, 3000)); r = await api<ResearchRun>(`/research/runs/${r.id}`); }
       if (r.status === "succeeded") { setNotice(r.summary ?? "Draft ready."); await load(); } else setError(r.error ?? "The draft could not be written.");
     } catch (e) { fail(e, "Could not start the draft."); } finally { setBusy(false); setWorking(false); }
@@ -58,6 +61,13 @@ export default function DraftsPage() {
     setBusy(true); setError(null);
     try { const d = await api<OutreachDraft>(`/outreach/drafts/${open.id}/decision`, { method: "POST", json: { decision } }); show(d); await load(); }
     catch (e) { fail(e, "Could not record that."); } finally { setBusy(false); }
+  }
+  async function requestReview() {
+    if (!open) return;
+    const message = window.prompt("Add a note for the reviewer (optional)") ?? null;
+    setBusy(true); setError(null);
+    try { await api("/approvals", { method: "POST", json: { target_type: "draft", target_id: open.id, message } }); setNotice("Review requested. It appears under Reviews."); }
+    catch (e) { fail(e, "Could not request a review."); } finally { setBusy(false); }
   }
   async function remove() {
     if (!open || !window.confirm("Delete this draft?")) return;
@@ -95,12 +105,29 @@ export default function DraftsPage() {
               <option value="professional">Professional</option><option value="warm">Warm</option><option value="direct">Direct</option>
             </select>
           </div>
+          <select aria-label="Template" className={`${sel} mt-3`} value={form.template} onChange={(e) => setForm({ ...form, template: e.target.value })}>
+            <option value="">No template</option>{templates.filter((t) => t.channel === form.channel).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
           <input aria-label="Extra instruction" maxLength={500} placeholder="Optional instruction, for example: keep it to three sentences" className={`${sel} mt-3 w-full`} value={form.instruction} onChange={(e) => setForm({ ...form, instruction: e.target.value })} />
           <div className="mt-3 flex items-center gap-3">
             <Button disabled={busy || !form.company} onClick={create}>{working ? "Writing…" : "Write draft"}</Button>
             {working && <span className="text-sm text-fg-muted">This usually takes a minute or two.</span>}
           </div>
           <p className="mt-2 text-xs text-fg-muted">Counts toward your daily AI limit. A company with no assessment gets a general message with no company-specific claims.</p>
+        </Card>
+      )}
+      {canEdit && (
+        <Card title="Templates">
+          <p className="text-sm text-fg-muted">A template is guidance on structure and tone, for example “three sentences, one question, no pricing”. Keep facts about companies out of it. Drafts take those from evidence.</p>
+          <ul className="mt-2 space-y-1 text-sm">{templates.map((t) => (
+            <li key={t.id} className="flex items-center justify-between gap-3"><span><strong className="font-medium">{t.name}</strong> <span className="text-xs text-fg-muted">({CHANNEL[t.channel]}) {t.guidance.slice(0, 90)}</span></span>
+              <Button variant="ghost" onClick={() => api(`/outreach/templates/${t.id}`, { method: "DELETE" }).then(loadTemplates).catch(() => setError("Could not delete."))}>Delete</Button></li>))}</ul>
+          <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
+            <input aria-label="Template name" placeholder="Name" maxLength={160} className={sel} value={newT.name} onChange={(e) => setNewT({ ...newT, name: e.target.value })} />
+            <input aria-label="Template guidance" placeholder="Guidance" maxLength={1500} className={sel} value={newT.guidance} onChange={(e) => setNewT({ ...newT, guidance: e.target.value })} />
+            <Button variant="secondary" disabled={newT.name.trim().length < 2 || newT.guidance.trim().length < 10}
+              onClick={() => api("/outreach/templates", { method: "POST", json: { name: newT.name, channel: form.channel, guidance: newT.guidance } }).then(() => { setNewT({ name: "", guidance: "" }); loadTemplates(); }).catch((e) => fail(e, "Could not save the template."))}>Add for {CHANNEL[form.channel]}</Button>
+          </div>
         </Card>
       )}
       <div className="flex items-center gap-2">
@@ -150,6 +177,7 @@ export default function DraftsPage() {
                 <Button variant="secondary" disabled={busy || !dirty} onClick={save}>Save changes</Button>
                 <Button disabled={busy || dirty || open.status === "approved"} onClick={() => decide("approved")}>Approve</Button>
                 <Button variant="secondary" disabled={busy || dirty || open.status === "rejected"} onClick={() => decide("rejected")}>Reject</Button>
+                <Button variant="secondary" disabled={busy || dirty || open.status === "approved"} onClick={requestReview}>Ask for a review</Button>
                 <Button variant="ghost" disabled={busy} onClick={remove}>Delete</Button>
               </div>
             )}

@@ -7,6 +7,7 @@ import {
   api, ApiError, type Company, type CsvPreview, type EmailState, type Icp, type PeoplePage, type Person, type ResearchRun,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { BulkFind, NotesEditor } from "./notes-editor";
 
 const EMAIL_LABEL: Record<EmailState, { label: string; help: string }> = {
   verified: { label: "Verified by provider", help: "A provider reported this address as deliverable." },
@@ -197,6 +198,7 @@ export default function PeoplePage() {
             <option value="">Any email state</option>{Object.entries(EMAIL_LABEL).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>
         </div>
+        <BulkFind companies={companies} canEdit={canEdit} />
         <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={filters.suppressed} onChange={(e) => set("suppressed", e.target.checked)} /> Show people on the do-not-contact list</label>
         <p className="mt-2 text-xs text-fg-subtle">Role match is judged from the title against the roles you give; it says nothing about whether the company is a good fit.</p>
       </Card>
@@ -251,6 +253,7 @@ export default function PeoplePage() {
                         )}
                       </div>
                     ))}
+                    {canEdit && !p.suppressed && <NotesEditor person={p} onSaved={() => load().catch(() => undefined)} />}
                     {canEdit && !p.suppressed && (
                       <div className="flex flex-wrap gap-2 border-t border-border pt-3">
                         <Button variant="ghost" disabled={busy} onClick={() => act(() => api(`/people/${p.id}/suppress`, { method: "POST", json: { reason: "objection" } }), "Could not update.")}>Do not contact</Button>

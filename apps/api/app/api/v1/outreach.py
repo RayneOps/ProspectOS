@@ -30,6 +30,7 @@ class DraftIn(BaseModel):
     channel: str = Field(default="email", pattern="^(email|linkedin|whatsapp)$")
     tone: str = Field(default="professional", pattern="^(professional|warm|direct)$")
     instruction: str | None = Field(default=None, max_length=500)
+    template_id: uuid.UUID | None = None
 
 
 class EditIn(BaseModel):
@@ -91,7 +92,8 @@ def create_draft(body: DraftIn, background: BackgroundTasks, ctx: AuthContext = 
     run = ResearchRun(account_id=ctx.account.id, workspace_id=ctx.workspace.id, research_type=ResearchType.OUTREACH, status=RunStatus.QUEUED,
                       query=company.name[:400], created_by_user_id=ctx.user.id,
                       input={"company_id": str(company.id), "contact_id": str(body.contact_id) if body.contact_id else None,
-                             "channel": body.channel, "tone": body.tone, "instruction": body.instruction})
+                             "channel": body.channel, "tone": body.tone, "instruction": body.instruction,
+                             "template_id": str(body.template_id) if body.template_id else None})
     db.add(run)
     db.commit()
     dispatch("research.execute", run.id, "research", background)

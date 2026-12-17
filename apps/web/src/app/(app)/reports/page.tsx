@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Alert, Card, Spinner } from "@/components/ui";
-import { api } from "@/lib/api";
+import { Button } from "@/components/ui";
+import { api, downloadFile } from "@/lib/api";
 
 type Metric = { id: string; label: string; value: number | null; numerator: number | null; denominator: number | null; definition: string; link: string; note: string | null };
 type Report = { window_days: number; metrics: Metric[]; distributions: Record<string, Record<string, number>>; unsupported: string[]; notes: string[] };
@@ -28,6 +29,7 @@ export default function ReportsPage() {
           <option value={30}>Last 30 days</option><option value={90}>Last 90 days</option><option value={365}>Last year</option><option value={0}>All time</option>
         </select>
       </label>
+      <Button variant="secondary" onClick={() => downloadFile(`/analytics/report.csv?days=${days}`, "prospectos-report.csv").catch(() => setError("Could not download the report."))}>Download this report (CSV)</Button>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {data.metrics.map((m) => (
           <Card key={m.id} title={m.label}>

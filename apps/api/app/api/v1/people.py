@@ -34,7 +34,7 @@ def _out(c: Contact, company_name: str, targets: list[str]) -> PersonOut:
         source_provider=c.source_provider, source_url=c.source_url, data_freshness_at=c.data_freshness_at,
         provenance=c.field_provenance or {}, association=c.association or [], conflicts=c.conflicts or [],
         role_relevance=relevance, role_relevance_reason=reason, suppressed=c.suppressed_at is not None,
-        suppression_reason=c.suppression_reason)
+        suppression_reason=c.suppression_reason, notes=c.notes, tags=[str(t) for t in (c.tags or [])])
 
 
 @router.get("", response_model=PeoplePage)

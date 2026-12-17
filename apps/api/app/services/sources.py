@@ -97,9 +97,14 @@ def measured_coverage(db: Session, ctx: AuthContext) -> dict:
     people = by_country(Contact)
     sources = {k: int(n) for k, n in db.query(Company.source_provider, func.count()).filter(
         Company.account_id == ctx.account.id, Company.workspace_id == ctx.workspace.id).group_by(Company.source_provider).all()}
+    matrix: dict[str, dict[str, int]] = {}
+    for country, industry, n in (db.query(func.coalesce(Company.country, "Unknown"), func.coalesce(Company.industry, "Unknown"), func.count())
+                                 .filter(Company.account_id == ctx.account.id, Company.workspace_id == ctx.workspace.id)
+                                 .group_by(Company.country, Company.industry).all()):
+        matrix.setdefault(country, {})[industry] = int(n)
     priority = {c["country"] for c in COUNTRIES}
     return {"companies_by_country": companies, "companies_with_website_by_country": with_site, "people_by_country": people,
-            "companies_by_source": sources, "priority_countries_without_data": sorted(priority - set(companies)),
+            "companies_by_source": sources, "market_map": matrix, "priority_countries_without_data": sorted(priority - set(companies)),
             "candidates_pending": int(db.query(func.count()).select_from(CompanyCandidate).filter(
                 CompanyCandidate.account_id == ctx.account.id, CompanyCandidate.workspace_id == ctx.workspace.id).scalar() or 0)}
 

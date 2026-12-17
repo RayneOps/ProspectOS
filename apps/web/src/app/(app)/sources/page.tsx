@@ -9,7 +9,7 @@ type Coverage = {
   researched_on: string; caveat: string;
   countries: { country: string; region: string; priority: number; note: string; sources: { name: string; url: string; kind: string; access: string; cost: string; automation: string }[] }[];
   baseline_sources: { name: string; status: string; note: string }[];
-  measured: { companies_by_country: Record<string, number>; companies_with_website_by_country: Record<string, number>; people_by_country: Record<string, number>; companies_by_source: Record<string, number>; priority_countries_without_data: string[] };
+  measured: { companies_by_country: Record<string, number>; companies_with_website_by_country: Record<string, number>; people_by_country: Record<string, number>; companies_by_source: Record<string, number>; market_map: Record<string, Record<string, number>>; priority_countries_without_data: string[] };
 };
 type Providers = { providers: { name: string; purpose: string; status: string; configured: boolean; successful_calls: number; last_success_at: string | null; cost: string; card_required: string; note: string; url: string }[]; budget: string };
 
@@ -41,6 +41,14 @@ export default function SourcesPage() {
         </table>
         {m.priority_countries_without_data.length > 0 && <p className="mt-3 text-sm text-fg-muted">Priority countries with no data yet: {m.priority_countries_without_data.join(", ")}.</p>}
         <p className="mt-1 text-xs text-fg-muted">By source: {Object.entries(m.companies_by_source).map(([k, v]) => `${k} ${v}`).join(" · ") || "none"}</p>
+      </Card>
+      <Card title="Market map">
+        <p className="text-sm text-fg-muted">Your companies by country and industry. Empty cells mean you hold none, not that none exist.</p>
+        {Object.keys(m.market_map).length === 0 ? <p className="mt-2 text-sm text-fg-muted">No companies yet.</p> : (
+          <ul className="mt-3 space-y-2 text-sm">{Object.entries(m.market_map).map(([c, inds]) => (
+            <li key={c}><span className="font-medium">{c}</span>: {Object.entries(inds).map(([i, n]) => `${i} (${n})`).join(" · ")}</li>
+          ))}</ul>
+        )}
       </Card>
       <Card title={`Country sources researched (${cov.researched_on})`}>
         <p className="text-sm text-fg-muted">These are official portals that were researched. None is integrated or read automatically. Use them by hand to check a company, and import what you find as CSV.</p>

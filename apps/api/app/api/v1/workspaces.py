@@ -74,6 +74,8 @@ def add_workspace_member(workspace_id: uuid.UUID, body: WorkspaceMemberAdd,
     if user is None:
         raise ValidationAppError("That person is not a member of this account", code="not_a_member")
     assign(db, account_id=ctx.account.id, workspace_id=ws.id, user_id=user.id)
+    from app.services.audit import audit
+    audit(db, ctx, "workspace.member_assigned", "workspace", ws.id, user_id=str(user.id))
     db.commit()
     return WorkspaceMemberOut(user_id=user.id, email=user.email, full_name=user.full_name)
 
@@ -86,5 +88,7 @@ def remove_workspace_member(workspace_id: uuid.UUID, user_id: uuid.UUID,
     if row is None:
         raise NotFoundError("That person is not assigned to this workspace")
     db.delete(row)
+    from app.services.audit import audit
+    audit(db, ctx, "workspace.member_removed", "workspace", ws.id, user_id=str(user_id))
     db.commit()
     return Response(status_code=204)

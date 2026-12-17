@@ -13,8 +13,8 @@ const NAV: { group: string | null; items: { href: string; label: string }[] }[] 
   { group: null, items: [{ href: "/dashboard", label: "Dashboard" }, { href: "/assistant", label: "Assistant" }] },
   { group: "Intelligence", items: [{ href: "/business", label: "Business profile" }, { href: "/market", label: "Market" }, { href: "/knowledge", label: "Knowledge" }, { href: "/icps", label: "ICPs" }] },
   { group: "Prospecting", items: [{ href: "/discovery", label: "Discovery" }, { href: "/prospects", label: "Prospects" }, { href: "/people", label: "People" }, { href: "/opportunities", label: "Opportunities" }] },
-  { group: "Outreach and pipeline", items: [{ href: "/drafts", label: "Drafts" }, { href: "/pipeline", label: "Pipeline" }] },
-  { group: "Insight", items: [{ href: "/performance", label: "Performance" }, { href: "/reports", label: "Reports" }, { href: "/sources", label: "Sources" }] },
+  { group: "Outreach and pipeline", items: [{ href: "/drafts", label: "Drafts" }, { href: "/reviews", label: "Reviews" }, { href: "/pipeline", label: "Pipeline" }] },
+  { group: "Insight", items: [{ href: "/performance", label: "Performance" }, { href: "/reports", label: "Reports" }, { href: "/activity", label: "Activity" }, { href: "/sources", label: "Sources" }] },
   { group: null, items: [{ href: "/settings", label: "Settings" }] },
 ];
 

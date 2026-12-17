@@ -104,6 +104,8 @@ class Contact(UUIDMixin, OwnershipMixin, TimestampMixin, Base):
     conflicts: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"), nullable=False)
     suppressed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     suppression_reason: Mapped[str | None] = mapped_column(String(40))
+    notes: Mapped[str | None] = mapped_column(Text)
+    tags: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"), nullable=False)
 
 
 class Lead(UUIDMixin, OwnershipMixin, TimestampMixin, Base):

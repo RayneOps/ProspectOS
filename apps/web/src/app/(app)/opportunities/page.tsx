@@ -105,7 +105,7 @@ export default function OpportunitiesPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Opportunities</h1>
         <p className="mt-1 max-w-2xl text-sm text-fg-muted">
-          Is a company worth pursuing, and how likely is it to buy? Fit, contact, need, buying signals, likelihood and data confidence are judged separately, with the evidence beside each claim. A strong fit is not buying intent, and nothing here predicts that a company will buy.
+          Is a company worth pursuing, and how likely is it to buy? Fit, contact, need, buying signals, likelihood and data confidence are judged separately, with the evidence beside each claim. A strong fit is not buying intent, and nothing here predicts that a company will buy.{" "}<a className="text-accent underline underline-offset-4" href="/opportunities/compare">Compare companies or see a timeline</a>.
         </p>
       </div>
       {error && <Alert>{error}</Alert>}

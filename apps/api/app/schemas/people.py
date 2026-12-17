@@ -29,6 +29,8 @@ class PersonOut(BaseModel):
     role_relevance_reason: str | None
     suppressed: bool
     suppression_reason: str | None
+    notes: str | None = None
+    tags: list[str] = []
 
 
 class PeoplePage(BaseModel):

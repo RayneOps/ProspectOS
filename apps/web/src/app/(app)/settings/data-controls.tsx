@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { Alert, Button, Card } from "@/components/ui";
-import { api, ApiError, apiText, type Workspace } from "@/lib/api";
+import { api, ApiError, apiText, downloadFile, type Workspace } from "@/lib/api";
 
 type Policy = { policy: { item: string; default: string; enforced: string }[]; note: string };
 
@@ -32,7 +32,7 @@ export function DataControls({ workspaces, currentId }: { workspaces: Workspace[
   return (
     <Card title="Your data">
       <p className="text-sm text-fg-muted">Export everything in the current workspace, including contact details, as one file. Only Owners and Admins can do this.</p>
-      <div className="mt-3"><Button variant="secondary" onClick={exportAll}>Export this workspace</Button></div>
+      <div className="mt-3 flex flex-wrap gap-2"><Button variant="secondary" onClick={exportAll}>Export everything (JSON)</Button><Button variant="secondary" onClick={() => downloadFile("/data/export/companies.csv", "companies.csv").catch(() => setError("Export failed."))}>Companies (CSV)</Button><Button variant="secondary" onClick={() => downloadFile("/data/export/people.csv", "people.csv").catch(() => setError("Export failed."))}>People (CSV)</Button></div>
       <h3 className="mt-5 text-sm font-medium">Delete a client workspace</h3>
       {deletable.length === 0 ? <p className="text-sm text-fg-muted">There is no other non-default workspace to delete. Switch to a different workspace first if you want to delete this one.</p> : (
         <div className="mt-2 space-y-2">
